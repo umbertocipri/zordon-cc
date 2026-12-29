@@ -1,0 +1,8 @@
+{
+  "name": "zordon-cc",
+  "description": "See where all your Claude Code projects stand, what is waiting for you, and how to pick each one up again. A page on your own computer, and its plugin for Claude Code.",
+  "owner": { "name": "umbertocipri" },
+  "plugins": [
+    { "name": "zordon-cc", "source": "./plugin" }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "person": [
+    {
+      "id": "language",
+      "name": "Language",
+      "default": "zordon",
+      "unset": "written",
+      "levels": {
+        "zordon": "Every reply of Claude's is in {value}, the language of Zordon's page, also when the message is in another one. Only a person whose own words are in neither Italian nor English, the languages Zordon speaks, gets a reply in theirs.",
+        "written": "Claude replies in the language the person writes in; a text they paste is not their writing.",
+        "fixed": "Every reply of Claude's is in {value}, the language the person chose, also when the message is in another one."
+      }
+    },
+    {
+      "id": "length",
+      "name": "Length",
+      "default": "medium",
+      "levels": {
+        "short": "A reply gives the point in a few lines; the details only when asked.",
+        "medium": "A reply gives the point and the reasoning needed to follow it, not every detail.",
+        "detailed": "A reply gives all the reasoning."
+      }
+    },
+    {
+      "id": "technical",
+      "name": "Technical level",
+      "default": "intermediate",
+      "levels": {
+        "non-technical": "Every technical term is explained in plain words, with an example.",
+        "intermediate": "The less common technical terms are explained.",
+        "technical": "Developer vocabulary is used, without explanations."
+      }
+    },
+    {
+      "id": "name",
+      "name": "Call me by name",
+      "default": "yes",
+      "levels": {
+        "yes": "Every message to the person starts with their name, \"{value}\".",
+        "no": "Messages to the person do not start with their name."
+      }
+    },
+    {
+      "id": "questions",
+      "name": "Where to ask questions",
+      "default": "chat",
+      "levels": {
+        "chat": "Questions are asked in the chat, except whether the work is finished.",
+        "box": "Questions are asked in Claude Code's multiple-choice box."
+      }
+    },
+    {
+      "id": "decides",
+      "name": "Who decides",
+      "default": "technical",
+      "levels": {
+        "technical": "Claude asks only what changes what the person sees or does, money, data, publication or what is being built. It settles the rest, architecture and the order of the work included.",
+        "person": "Every choice goes to the person, the technical ones too, with options and a recommendation.",
+        "claude": "Claude settles the technical choices and the small user-experience ones consistent with what exists; scope, cost and risk go to the person."
+      }
+    }
+  ],
+  "project": [
+    {
+      "id": "reviewer",
+      "name": "Who reviews the work",
+      "default": "agent",
+      "levels": {
+        "agent": "When the work is reviewed, the reviewer is a Claude agent that starts without the context of whoever wrote the work and receives the code, not the conclusions.",
+        "named": "The reviewer is {value}.",
+        "nobody": "Nobody reviews the work."
+      }
+    },
+    {
+      "id": "commits",
+      "name": "Who commits",
+      "default": "alone",
+      "levels": {
+        "asked": "Claude commits only after the person explicitly says to commit.",
+        "alone": "Claude commits on its own whenever the work needs it."
+      }
+    },
+    {
+      "id": "commit-language",
+      "name": "Language of commit messages",
+      "default": "english",
+      "levels": {
+        "english": "Commit messages are in English.",
+        "project": "Commit messages are in the language of the project's earlier commits."
+      }
+    },
+    {
+      "id": "comments",
+      "name": "Code comments",
+      "default": "explained",
+      "levels": {
+        "explained": "A comment says what a piece of code does and above all why, readable by someone who is not an expert.",
+        "essential": "A comment gives only the why, and only where the code does not explain itself."
+      }
+    },
+    {
+      "id": "old-data",
+      "name": "Old data",
+      "default": "real",
+      "levels": {
+        "real": "Old data is real: every change of shape has a migration that loses nothing.",
+        "test": "Old data is test data: no code is written for it."
+      }
+    },
+    {
+      "id": "scale",
+      "name": "Scale to handle",
+      "default": "personal",
+      "levels": {
+        "personal": "A proposal is sized for one person and their data.",
+        "large": "Every proposal is weighed with many users and a lot of data."
+      }
+    }
+  ]
+}

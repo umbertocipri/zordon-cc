@@ -1,0 +1,276 @@
+#!/usr/bin/env node
+// method-check: the method's checker. The rules live in ../method/format.mjs; this file only finds the project, reads
+// the files and prints.
+//
+//   method-check <file>…                  checks each file the manifest names (a plan, a review request from
+//                                         `reviews.from` on, the manifest itself) and the registers, of the bugs and
+//                                         of the proposals, which need no manifest, and ignores any other in silence;
+//                                         under a manifest in force it lists the choices a project can write there
+//   method-check --manifest               the same for the manifest that holds in the current folder, there or above
+//                                         it, with its whole path; when it cannot be used, it says why
+//   method-check --places                 prints the files where the project of the current folder keeps its bugs and its
+//                                         proposals, with the area of each that has one
+//   method-check --close <plan> <batch>   says what is still missing to close the batch and, when nothing is,
+//                                         prints the line to put in the commit, `Batch: <plan>/<batch>`
+//   method-check --commit <message file>  checks a commit message: form, type, areas of the scope, the Batch: line;
+//                                         `-` in the place of the file is the message on the standard input
+//   method-check --next <file>            prints the number of the next bug or proposal of a register, `B12` or `P12`: one
+//                                         series for all the files of its kind in the project and, for a proposal, also
+//                                         after those built and taken away, whose numbers are in git's past
+//
+// Exit 0 when all is in order (warnings allowed), 1 with errors, 2 when the command is used wrongly or, with --manifest,
+// when there is no manifest. The project is the nearest folder with `.claude/method.json`, walking up from the file's
+// real path (from the current folder for --manifest and --commit): a file outside any such project, or reached through
+// a link that leads out of it, is not the method's business and passes in silence. Not so the manifest, which is known
+// by its name: a link there that leads out, a folder or a pipe is told as an error. Errors and warnings go to stderr as
+// `<path in the project>, line <n>: <fact>`.
+//
+// The language of the messages is ZORDON_CC_LANG (it, en), English when it is unset or unknown. The checker returns
+// codes, not sentences: they are composed here, with the catalogs of ../method/locales/, read only when there is
+// something to print.
+//
+// Which files are the method's, and how they are read, is decided in ../method/project.mjs, which the check hook
+// (../method/hook.mjs) uses too: the two never disagree. It reads only the manifest and the named file, at most 128 KB
+// of it, or 2 MB of a register, and uses no network. It starts no process but for `--next` on the proposals, which asks git.
+//
+// Its only imports are dynamic `import()` calls: Node takes a file without extension for CommonJS or for an ES module
+// depending on its version and on the nearest package.json, which the plugin does not control; this runs as both.
+
+main().then((code) => { process.exitCode = code; }, (e) => {
+  console.error(`method-check: ${e.message}`);
+  process.exitCode = 2;
+});
+
+async function main() {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const f = await import('../method/format.mjs');
+  const project = await import('../method/project.mjs');
+  const { translator } = await import('../method/i18n.mjs');
+  const LANGUAGES = ['it', 'en'];
+  const args = process.argv.slice(2);
+  let code = 0;
+
+  // The sentences, loaded the first time one is printed. The catalogs sit next to the real file of this script, which
+  // a plugin may reach through a link: neither import.meta nor __dirname exists in both module systems.
+  let t = null;
+  const say = (key, params) => {
+    if (!t) {
+      const folder = path.join(path.dirname(fs.realpathSync(process.argv[1])), '..', 'method', 'locales');
+      const load = (language) => JSON.parse(fs.readFileSync(path.join(folder, `${language}.json`), 'utf8'));
+      const language = LANGUAGES.includes(process.env.ZORDON_CC_LANG) ? process.env.ZORDON_CC_LANG : 'en';
+      const english = load('en');
+      t = translator(language, language === 'en' ? english : load(language), english);
+    }
+    return t(key, params);
+  };
+
+  const usage = () => {
+    console.error(say('cli.usage'));
+    return 2;
+  };
+  // File names are printed cleaned like any text from the disk: a `*` of the manifest can match a name with escapes. They
+  // are not cut: --manifest prints a whole path, and Claude opens the file from there.
+  const name = (file) => f.shorten(file, 4096);
+  const print = (where, result) => {
+    for (const line of project.problemLines(name(where), result, say)) console.error(line);
+    if (result.errors.length) code = Math.max(code, 1);
+    return result.errors.length === 0;
+  };
+  // The manifest of a root, read once and, when it cannot be used, reported once: without it no file can be checked. Why
+  // it cannot be, also when it was not opened, is among its errors (project.mjs). A wrong choice, who reviews or one of
+  // `options`, leaves the manifest in force (format.mjs), and is reported only where the manifest itself is checked.
+  const manifests = new Map();
+  const manifestOf = async (root) => {
+    if (!manifests.has(root)) {
+      const parsed = await project.manifestOf(root);
+      if (!parsed.manifest) print('.claude/method.json', parsed);
+      manifests.set(root, parsed);
+    }
+    return manifests.get(root).manifest;
+  };
+  // What there is to say of the manifest itself. While it is in force, that includes the names Claude needs to write a
+  // choice said in the conversation: the rules at the start give only sentences.
+  const tellManifest = (where, parsed) => {
+    if (print(where, parsed)) console.log(`${name(where)}: ${say('cli.ok')}`);
+    if (parsed.manifest) console.log(say('cli.choices', { options: Object.entries(f.PROJECT_OPTIONS).map(([id, levels]) => `${id} (${levels.join(', ')})`).join(', ') }));
+  };
+  // A file as its project sees it, or null when it is not in one (or, with a message, when it is not there).
+  const inProject = async (file) => {
+    let p;
+    try {
+      p = project.locate(file);
+    } catch {
+      console.error(`${name(file)}: ${say('cli.noFile')}`);
+      code = 2;
+      return null;
+    }
+    return p && { ...p, manifest: await manifestOf(p.root) };
+  };
+  const read = (file) => project.readStart(file);
+  // The standard input, read as the start of a file is: at most as many bytes.
+  const input = async () => {
+    const parts = [];
+    let size = 0;
+    for await (const part of process.stdin) {
+      if (size < f.READ_LIMIT) parts.push(part);
+      size += part.length;
+    }
+    return new TextDecoder().decode(Buffer.concat(parts).subarray(0, f.READ_LIMIT));
+  };
+  // One of the registers with its check, or null for any other file, one that is not there included.
+  const registerOf = async (file) => {
+    let register = null;
+    try { register = await project.registerAt(file); } catch { /* inProject says it is not there */ }
+    const checked = register && await project.checkedRegister(register);
+    if (!checked || !(register.method || checked.inForm)) return null;
+    const { asTold } = await import('../method/registers.mjs'), told = asTold(checked.errors);
+    return { ...register, ...checked, errors: told.filter((e) => !e.doubt), warnings: told.filter((e) => e.doubt) };
+  };
+
+  // Another file of the series of a register, read as the register was; null for one that leads out of the project.
+  const inSeries = async (register, file) => {
+    const real = fs.realpathSync(file), way = path.relative(register.root, real);
+    if (real === register.real) return register;
+    if (way.split(path.sep)[0] === '..' || path.isAbsolute(way) || !fs.statSync(real).isFile()) return null;
+    return { real, ...await project.checkedRegister({ kind: register.kind, real }) };
+  };
+
+  if (args[0] === '--close') {
+    if (args.length !== 3) return usage();
+    const p = await inProject(args[1]);
+    if (!p) {
+      if (code === 0) console.error(`${name(args[1])}: ${say('cli.notInProject')}`);
+      return 2;
+    }
+    if (!p.manifest) return code;
+    if (f.fileKind(p.relative, p.manifest)?.kind !== 'plan') {
+      console.error(`${name(p.relative)}: ${say('cli.notAPlan', { plans: p.manifest.plans.join(', ') })}`);
+      return 2;
+    }
+    const result = f.checkClose(await read(p.real), p.manifest, args[2]);
+    if (print(p.relative, result)) console.log(result.trailer);
+    return code;
+  }
+
+  if (args[0] === '--manifest') {
+    if (args.length !== 1) return usage();
+    // Asked as the start of a conversation and the page ask it, so that the answer is about the manifest they found.
+    const { root, manifest, errors } = await project.methodOf(process.cwd());
+    if (!root) {
+      console.error(`method-check --manifest: ${say('cli.folderNotInProject')}`);
+      return 2;
+    }
+    tellManifest(path.join(root, '.claude', 'method.json'), { manifest, errors });
+    return code;
+  }
+
+  if (args[0] === '--places') {
+    if (args.length !== 1) return usage();
+    const { root, method, places, own } = await project.registersFrom(fs.realpathSync(process.cwd()));
+    // A manifest that cannot be used may name others: what is wrong with it is said, and no file as if it were known.
+    if (method && !await manifestOf(root)) return code;
+    for (const [kind, files] of Object.entries(own ? await project.registerPlaces(null) : places)) {
+      console.log(`${project.REGISTER_KEYS[kind]}: ${files.map((x) => name(x.file) + (x.area ? ` (${name(x.area)})` : '')).join(', ')}`);
+    }
+    return code;
+  }
+
+  if (args[0] === '--commit') {
+    if (args.length !== 2) return usage();
+    const root = project.rootOf(fs.realpathSync(process.cwd()));
+    if (!root) {
+      console.error(`method-check --commit: ${say('cli.folderNotInProject')}`);
+      return 2;
+    }
+    const manifest = await manifestOf(root);
+    if (!manifest) return code;
+    // `-` is the message itself, on the standard input: the closing skill sends it there and on to `git commit -F -`, so
+    // no file is written. A file inside `.git` was the first choice, and Claude Code asks the person a permission of its
+    // own for every write there, whatever is already allowed (B150). With nothing sent, a terminal would wait for ever.
+    const sent = args[1] === '-', where = sent ? say('cli.theMessage') : args[1];
+    if (sent && process.stdin.isTTY) return usage();
+    let text;
+    try {
+      text = sent ? await input() : await read(args[1]);
+    } catch {
+      console.error(`${name(where)}: ${say('cli.noFile')}`);
+      return 2;
+    }
+    if (!print(where, f.checkCommitMessage(text, manifest))) return code;
+    if (!sent) console.log(`${name(where)}: ${say('cli.ok')}`);
+    else {
+      // A message sent is written twice, for the check and for git: its fingerprint, printed here and again when the
+      // message of the commit is sent, says whether the two were the same text. Two in order are not enough: a message
+      // with the `Batch:` line of another batch is in order too (R-88 A2). Git takes away the spaces at the end of a line,
+      // the empty lines around the message and all but one of those that follow each other: so does the fingerprint.
+      const { createHash } = await import('node:crypto');
+      const lines = text.split(/\r?\n/).map((l) => l.trimEnd()).filter((l, i, all) => l !== '' || (i > 0 && all[i - 1] !== ''));
+      while (lines.at(-1) === '') lines.pop();
+      const mark = createHash('sha256').update(lines.join('\n')).digest('hex').slice(0, 8);
+      console.log(`${name(where)}: ${say('cli.okSent', { mark })}`);
+    }
+    return code;
+  }
+
+  if (args[0] === '--next') {
+    if (args.length !== 2) return usage();
+    const register = await registerOf(args[1]);
+    if (!register) {
+      const { places } = await project.registersFrom(fs.realpathSync(process.cwd())), files = Object.values(places).flat().map((x) => name(x.file)).join(', ');
+      console.error(`${name(args[1])}: ${say(fs.existsSync(args[1]) ? 'cli.notARegister' : 'cli.noFile', { files })}`);
+      return 2;
+    }
+    // A list in a form of its own, beside a manifest: a number would be a leave to write in it.
+  if (!register.inForm && register.text !== null) { console.error(say('hook.notInForm', { file: name(register.name) })); return 1; }
+  if (!register.readable) { print(register.name, register); return code; }
+    const { ENTRY_MAX, highestNumber } = await import('../method/registers.mjs'), { PastUnread, highestEver } = await import('../method/past.mjs');
+    const refuse = (key, params) => { console.error(`${name(register.name)}: ${say(key, params)}`); return 1; };
+    // Which files they are is not known while the manifest cannot be used: another of them could have that number.
+    if (register.method && !await manifestOf(register.root)) return code;
+    // One series for all the files of its kind: B7 in one of them is no other bug than B7. A file that is not there has no
+    // entry, and may have had some: its past is asked for all the same.
+    let highest = 0;
+    for (const file of register.files) {
+      let one = null;
+      if (!await project.isFree(register.root, file)) {
+        try { one = await inSeries(register, file); } catch { /* it cannot be read */ }
+        if (!(one?.inForm && one.readable)) return refuse('cli.seriesUnread', { file: name(path.relative(register.root, file).split(path.sep).join('/')) });
+        highest = Math.max(highest, highestNumber(one.text, register.kind));
+      }
+      if (register.kind !== 'proposal') continue;
+      try {
+        highest = Math.max(highest, await highestEver(one?.real ?? file));
+      } catch (e) {
+        if (!(e instanceof PastUnread)) throw e;
+        return refuse(e.code, e.params.file ? { file: name(e.params.file) } : {});
+      }
+    }
+    const next = highest + 1;
+    if (next > ENTRY_MAX) return refuse('cli.noNumberLeft', { max: ENTRY_MAX });
+    console.log(`${register.kind === 'bug' ? 'B' : 'P'}${next}`);
+    return code;
+  }
+
+  if (args.length === 0 || args.some((a) => a.startsWith('--'))) return usage();
+  for (const file of args) {
+    const register = await registerOf(file);
+    if (register) {
+      if (print(register.name, register)) console.log(`${name(register.name)}: ${say('cli.ok')}`);
+      continue;
+    }
+    const p = await inProject(file);
+    if (!p?.manifest) continue;
+    const kind = f.fileKind(p.relative, p.manifest);
+    if (!kind) continue;
+    if (kind.kind === 'manifest') {
+      tellManifest('.claude/method.json', manifests.get(p.root));
+      continue;
+    }
+    const text = await read(p.real);
+    const result = kind.kind === 'plan' ? f.checkPlan(text, p.manifest) : f.checkRequest(text, kind.number);
+    if (kind.kind === 'plan' && !result.header) console.log(`${name(p.relative)}: ${say('cli.noHeader')}`);
+    else if (print(p.relative, result)) console.log(`${name(p.relative)}: ${say('cli.ok')}`);
+  }
+  return code;
+}

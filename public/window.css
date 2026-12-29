@@ -1,0 +1,702 @@
+/* The font travels with Zordon, so that every person sees the same window: Geologica, under the SIL Open Font License 1.1
+   (public/fonts/), in the two subsets of the Latin alphabet; the browser loads one only when the page holds a character of
+   it, and any other falls back to the system's font. "block": the files come from this computer in a few milliseconds,
+   and a moment without text is better than a page that changes font under the eyes. */
+@font-face {
+  font-family: Geologica; font-weight: 400 600; font-display: block;
+  src: url("/fonts/geologica-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: Geologica; font-weight: 400 600; font-display: block;
+  src: url("/fonts/geologica-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---------- the colours ----------
+   All here, each twice, by day and by night: light-dark() takes the one of the look in use, which data-look says and with
+   "auto" the computer. The rest of the sheet uses the names alone. Three planes, from the farthest to the nearest: the
+   left column, the table in the centre, the sheet of what is chosen, which is the lightest in both looks. */
+:root {
+  color-scheme: light dark;
+  --side: light-dark(#dbe3ec, #0f172a);
+  --table: light-dark(#e9eef3, #141d33);
+  --tray: light-dark(#e0e7ee, #101a2e);   /* the lists of what is still to start, a step below the table */
+  --sheet: light-dark(#f9fbfd, #212d49);
+  --ink: light-dark(#0d1a3a, #e8eef8);
+  --soft: light-dark(#526079, #a3b3cd);
+  --over: light-dark(#fff, #0f172a);      /* text on a surface of ink */
+  --act: light-dark(#1450d8, #8ab6ff);    /* what can be pressed */
+  --full: light-dark(#b3121f, #ff8f95);   /* the words of a full limit, and of what cannot be undone */
+  --well: light-dark(#ecf1f6, #182238);   /* where one writes, on the sheet */
+  --write: light-dark(#fff, #0f172a);     /* the same, while writing */
+  --hint: light-dark(#5a6780, #93a4c0);   /* what an empty field asks for */
+  --tint: light-dark(rgb(13 26 58), rgb(176 200 240)); /* of the lines and of what is under the mouse, much diluted */
+  --shade: light-dark(rgb(13 26 58), #000);            /* of the shadows */
+  --chip: light-dark(#f4f7fa, #141d33);   /* under the number of an entry */
+  --pick: light-dark(#f9fbfd, #26345a);   /* the entry chosen: the sheet of the panel, a little lighter by night */
+  --ring: 1px light-dark(rgb(13 26 58 / .06), rgb(176 200 240 / .24));
+  --line: color-mix(in srgb, var(--tint) 12%, transparent);
+  --touch: color-mix(in srgb, var(--tint) 6%, transparent);
+  /* The bars, and the statuses of a task. */
+  --bar: light-dark(#2468ec, #3b7ff5);
+  --bar-near: #f7b500; --bar-full: #d3283a;
+  --waiting: #f7b500; --doing: #18b06a; --todo: #3b8bff; --review: light-dark(#46506a, #b4c0d8);
+  --bug: #d3283a; --idea: #f283b6; --rest: light-dark(#d5dde6, #33425f); /* a bug, a proposal, a severity not reached */
+  --done: light-dark(#c3cfdb, #3d4d6c); --stalled: light-dark(#ee4350, #f4535f); --paused: light-dark(#97a4b8, #7b8aa6);
+  /* A switch, off and on; what is chosen of a few; where one writes on the table. */
+  --slot: light-dark(#a3b0c2, #4b5b7b); --lit: light-dark(#0d1a3a, #2f7bf5); --knob: light-dark(#f9fbfd, #405280);
+  --slip: light-dark(rgb(255 255 255 / .55), rgb(176 200 240 / .07));
+  --out: cubic-bezier(.23, 1, .32, 1);    /* how what opens comes to rest */
+}
+:root[data-look="light"] { color-scheme: light; }
+:root[data-look="dark"] { color-scheme: dark; }
+@media (prefers-contrast: more) {
+  :root { --soft: light-dark(#34405a, #d3deef); --line: color-mix(in srgb, var(--tint) 42%, transparent); }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; text-align: left; }
+svg { flex: none; }
+[hidden] { display: none !important; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- the texts ----------
+   Six sizes and no other, one job each. The larger a text, the tighter it is set; grey is for the notes alone. */
+body { font: 400 13.5px/1.42 Geologica, system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-wrap: pretty; overflow-wrap: break-word; } /* 5: the text */
+b { font-weight: 600; }
+.main h1 { font-size: 36px; font-weight: 600; line-height: 1.06; letter-spacing: -.034em; text-wrap: balance; } /* 1: the title of the page */
+.panel h2 { font-size: 25px; font-weight: 600; line-height: 1.14; letter-spacing: -.025em; text-wrap: balance; } /* 2: what is chosen, a goal */
+.panel h2 .long { font-size: 20px; line-height: 1.2; letter-spacing: -.018em; } /* 3: a section, over what it holds; a long name too */
+.main h2, .main .title { font-size: 20px; font-weight: 600; line-height: 1.2; letter-spacing: -.018em; }
+.brand, .limits h2, .go, .main .name { font-size: 16px; font-weight: 600; line-height: 1.26; letter-spacing: -.01em; } /* 4: a name */
+small, .side > h2, .plan > p, .plan .link, .waits, #tip, .panel dt, .state, .where, .about, .part > label, .which legend, .quiet, .foot, .none, .areas, .group, .tag, .prose .about { font-size: 12px; font-weight: 400; line-height: 1.42; letter-spacing: .006em; } /* 6: a note */
+small, .side > h2, .plan > p, .main .note, .panel dt, .state, .where, .about, .part > label, .which legend, .quiet, .foot, .none, .areas, .group { color: var(--soft); }
+
+/* ---------- the window: three parts that stay where they are ---------- */
+html, body { height: 100%; overflow: hidden; }
+body {
+  display: grid; grid-template-columns: 248px minmax(0, 1fr) 328px; grid-template-rows: auto auto minmax(0, 1fr);
+  background: var(--table); color: var(--ink); user-select: none; -webkit-user-select: none;
+}
+.side { grid-area: 1 / 1 / 4; }
+#alarms { grid-area: 2 / 2; }
+.main { grid-area: 3 / 2; }
+.panel { grid-area: 1 / 3 / 4; }
+.top { display: none; }
+.link { color: var(--act); font-weight: 600; text-decoration: none; }
+.link:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+
+/* ---------- on the left: where one goes, and the limits always in sight ---------- */
+.side { display: flex; flex-direction: column; min-height: 0; overflow: auto; padding: 18px 12px 12px; background: var(--side); }
+.side > :not(.projects) { flex: none; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand svg { width: 24px; height: 24px; }
+.side .brand { padding: 0 10px 18px; }
+.links a { display: flex; align-items: baseline; gap: 10px; padding: 6.5px 10px; border-radius: 7px; color: inherit; text-decoration: none; }
+.links a > :first-child { flex: 1; min-width: 0; }
+.links a:hover { background: var(--touch); }
+.links [aria-current] { background: color-mix(in srgb, var(--tint) 9%, transparent); font-weight: 600; }
+.links a:focus-visible { outline-offset: -2px; }
+.side > h2 { padding: 16px 10px 4px; }
+/* What waits for the person in a project, on yellow: the only number of the column, and none when nothing waits. */
+.waits { flex: none; min-width: 20px; padding: 0 6px; border-radius: 4px; background: var(--waiting); color: #0d1a3a; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+/* With many projects only their list scrolls. */
+.projects { position: relative; flex: 0 1 auto; min-height: 96px; overflow: auto; }
+.goes-on { mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }
+
+.limits { margin-top: auto; padding: 22px 10px 10px; }
+.limits[hidden] + .last { margin-top: auto; }
+.limits h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; padding-bottom: 2px; }
+.limits h2 small { font-weight: 400; }
+.plan + .plan { padding-top: 14px; }
+.plan > p { padding: 2px 0 4px; }
+.plan .limit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 1px 6px; padding: 4px 0 5px; }
+.plan .limit p { text-wrap: wrap; }
+.plan .limit small { padding-left: 3px; }
+.plan .limit .bar { grid-column: 1 / 3; }
+.limit b { font-variant-numeric: tabular-nums; }
+.limit.near { --bar: var(--bar-near); }
+.limit.full { --bar: var(--bar-full); }
+.limit.full b, .limit.full small { color: var(--full); }
+
+/* ---------- in the centre: the page ---------- */
+.main { min-height: 0; overflow: auto; padding: 24px 28px; }
+.main .lead { max-width: 58ch; padding: 12px 0 18px; line-height: 1.5; }
+/* What every page has: its name with what stands beside it, a line that says there is nothing, and at the bottom, always in
+   sight, what is not of every day. An entry that can be chosen lights up under the mouse. */
+.who { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; }
+.none { padding: 4px 0; }
+.main [data-choice]:hover { background: var(--touch); }
+.main .link.quiet { font-weight: 600; }
+.foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 0 6px; border-top: 1px solid var(--line); padding: 7px 20px; background: var(--table); }
+.foot > * { padding: 4px 8px; border-radius: 6px; }
+.foot b { color: var(--ink); }
+.foot a { color: inherit; text-decoration: none; }
+.foot button:hover, .foot a:hover { background: var(--touch); }
+
+/* ---------- the page of a project ----------
+   Three equal columns from top to bottom: what is under way and what waits for the person take all three, the name in the
+   first and the words in the other two; below, on a plane of its own, the three lists. It scrolls as one. */
+.main:has(> .project) { padding: 0; }
+.project { display: flex; flex-direction: column; min-height: 100%; --three: repeat(3, minmax(0, 1fr)); }
+.upper { padding: 24px 28px 18px; }
+/* The goals the project leads to, on a line of their own under its name: each lights up whole, and the names start level with it. */
+.leads { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; min-width: 0; margin-left: -8px; }
+.leads > small { padding-left: 8px; }
+.leads button { max-width: 100%; padding: 3px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.leads b { font-weight: 600; }
+.band { margin-top: 18px; }
+.band h2 { margin-bottom: 5px; }
+.areas { display: flex; flex-wrap: wrap; gap: 2px; margin-right: -8px; }
+.areas > * { padding: 3px 8px; border-radius: 6px; color: inherit; text-decoration: none; }
+.areas > :hover, .areas [aria-current] { background: color-mix(in srgb, var(--tint) 8%, transparent); color: var(--ink); }
+.areas b { padding-left: 2px; }
+.line { display: grid; grid-template-columns: var(--three); align-items: baseline; gap: 0 24px; width: calc(100% + 24px); margin: 0 -12px; padding: 7px 12px; border-radius: 10px; }
+.line .name { display: flex; align-items: baseline; gap: 9px; text-wrap: balance; }
+.line .name span, .line .says > * { min-width: 0; overflow-wrap: anywhere; }
+.line .says { grid-column: 2 / 4; }
+.work .says, .ready .says { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 18px; }
+.refs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 -8px; }
+.refs button { padding: 3px 8px; border-radius: 6px; font-variant-numeric: tabular-nums; }
+.stuck button:not(.more) { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: calc(100% + 16px); margin: 0 -8px; padding: 3px 8px; border-radius: 6px; line-height: 1.34; }
+.stuck small { flex: none; }
+.band .more { font-size: 12px; line-height: 1.42; }
+.tray { flex: 1 0 auto; padding: 18px 28px 30px; background: var(--tray); box-shadow: inset 0 1px 0 var(--line); }
+.trio { display: grid; grid-template-columns: var(--three); gap: 0 24px; margin-top: 3px; }
+/* Going down, the name of each list and the line where one writes in it stay on top. */
+.cap { position: sticky; top: 0; z-index: 1; margin: 0 -10px; padding: 6px 10px 0; background: var(--tray); }
+.cap header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; }
+.cap h3 { font-size: inherit; font-weight: 600; }
+.cap .extra { margin-left: auto; }
+/* One writes on the line itself: the box shows only while one does. */
+.jot { position: relative; display: flex; align-items: center; gap: 8px; margin: 4px -8px 0; padding: 0 8px; border-radius: 7px; color: var(--soft); }
+.jot::after { content: ''; position: absolute; inset: auto 8px 0; height: 1px; background: color-mix(in srgb, var(--tint) 14%, transparent); }
+.jot .icon { width: 11px; height: 11px; }
+.jot .field, .jot .field:focus { padding: 0; border: 0; border-radius: 0; background: none; color: var(--ink); outline: 0; }
+.jot:hover { background: var(--touch); }
+.jot:focus-within { background: var(--write); color: var(--act); }
+.jot:focus-within::after { background: var(--act); }
+.col > ul { padding-top: 4px; }
+.col li button:not(.link) { display: block; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; border-radius: 7px; line-height: 1.38; scroll-margin: 84px 0 48px; overflow-wrap: anywhere; }
+.col li small { display: block; }
+.col .tag { float: left; margin-right: 7px; }
+.col .none { padding-top: 10px; }
+.group { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; padding: 8px 0 2px; }
+.group h4 { font-size: inherit; font-weight: inherit; }
+.group h4 span { padding-left: 2px; }
+.col li:not(:first-child).group { padding-top: 14px; }
+.group .link { margin: -2px -6px; padding: 2px 6px; border-radius: 6px; }
+.col .more { padding: 8px 0; font-size: 12px; line-height: 1.42; }
+.tag { flex: none; padding: 0 6px; border-radius: 4px; background: color-mix(in oklab, var(--idea) 26%, var(--chip)); color: light-dark(#6d1440, #ffcbe2); font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+.tag.bug { background: var(--bug); color: #fff; }
+.tag.low { background: color-mix(in oklab, var(--bug) 17%, var(--chip)); color: light-dark(#8d1624, #ffb9be); }
+.project .foot .path { flex: 1 1 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 1240px) { .project .foot .path { display: none; } .project .foot > :last-child { margin-left: auto; } }
+@media (max-height: 790px) { .upper { padding: 18px 28px 12px; } .band { margin-top: 12px; } .line { padding-block: 5px; } .tray { padding-top: 13px; } }
+@media (max-width: 671px) {
+  .line, .work .says, .ready .says, .trio { grid-template-columns: minmax(0, 1fr); }
+  .line .says { grid-column: 1; }
+  .trio { gap: 26px 0; }
+  .cap { position: static; }
+}
+@media (max-width: 479px) { .upper, .tray { padding-inline: 20px; } }
+
+/* ---------- on the right: what is chosen, on the nearest sheet, with the only main button ---------- */
+.panel { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 22px 22px 18px; background: var(--sheet); box-shadow: -1px 0 0 color-mix(in srgb, var(--tint) 7%, transparent); }
+.panel::before { content: ''; position: absolute; inset: 0 100% 0 auto; width: 22px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--shade) 5.5%, transparent)); pointer-events: none; }
+
+.panel .icon { width: 1em; height: 1em; }
+.panel .icon.fold { width: 10px; height: 10px; color: var(--soft); }
+.state { display: flex; align-items: baseline; gap: 8px; }
+.panel h2 { margin: 7px 0 4px; }
+.panel h2 textarea { width: calc(100% + 16px); margin: -4px -8px; padding: 4px 8px; background: none; border-radius: 8px; cursor: text; }
+.panel h2 textarea:hover { background: var(--touch); }
+.where a { color: inherit; text-decoration: none; }
+.where a:hover, .quiet:hover, .more:hover, .value:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+#panel-body { flex: 1; min-height: 0; overflow: auto; margin: 14px -22px 0; padding: 0 22px 20px; }
+#panel-body > * + * { margin-top: 14px; }
+.panel h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-bottom: 3px; font-size: inherit; font-weight: 600; }
+.panel section > small, .panel .part small, .tale small { display: block; padding-top: 3px; overflow-wrap: anywhere; }
+.panel small .link { display: block; padding-top: 2px; }
+.tale p { line-height: 1.5; }
+.tale p + p, .tale p + small { margin-top: 8px; }
+.whole { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.commands { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.tale + .commands { margin-top: 8px !important; }
+.quiet:hover, .more:hover { color: var(--ink); }
+.link.quiet { color: var(--soft); }
+.link.risk { color: var(--full); }
+
+/* A row: what it is, and on the right words alone. One that can be pressed lights up under the mouse. */
+.row { display: flex; align-items: baseline; gap: 10px; width: calc(100% + 16px); margin: 0 -8px; padding: 6px 8px; border-radius: 7px; line-height: 1.36; }
+.row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row > small { flex: none; max-width: 45%; font-variant-numeric: tabular-nums; }
+button.row:hover, label.row:hover { background: var(--touch); }
+.row .does { color: var(--act); font-weight: 600; }
+.batches .row { padding-block: 4px; }
+/* What happens to a batch, under its name: it begins where the name does, after the light. */
+.batches .of-batch { padding: 0 0 5px 26px; }
+.batches .of-batch small { display: block; overflow-wrap: anywhere; }
+.more { padding: 6px 0 0; color: var(--soft); font-weight: 600; }
+.fold .icon { align-self: center; transition: transform .16s var(--out); }
+.fold[aria-expanded="true"] .icon { transform: rotate(90deg); }
+.inside { padding: 0 0 8px 20px; }
+.inside li + li { padding-top: 10px; }
+.inside .row { padding-bottom: 0; }
+.inside li > small { display: block; }
+
+/* The facts: the name on the left, the value on the right; a note under the value it is about, from the left again. */
+.panel dl { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; border-top: 1px solid var(--line); padding-top: 7px; }
+.panel dt { padding: 5px 10px 5px 0; }
+.panel dd { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 8px; padding: 5px 0; text-align: right; }
+.panel dd.about { grid-column: 1 / 3; display: block; margin-top: -2px; padding: 0 0 7px; text-align: left; overflow-wrap: anywhere; }
+/* A value changed where it stands: over the words lies the system's own control, transparent. */
+.value { position: relative; display: inline-flex; align-items: center; gap: 5px; border-radius: 5px; }
+.value .icon { transform: rotate(90deg); }
+.value select, .value input { position: absolute; inset: -6px -4px; width: calc(100% + 8px); height: calc(100% + 12px); opacity: 0; font: inherit; }
+.value:focus-within { outline: 2px solid var(--act); outline-offset: 3px; }
+/* While a date is typed from the keyboard the field itself shows, in place of the words. */
+.value.typing > :not(input) { visibility: hidden; }
+.value.typing { min-width: 124px; }
+.value.typing input { opacity: 1; border: 0; background: var(--write); color: var(--ink); border-radius: 5px; padding: 0 6px; }
+.value.typing input.empty { color: var(--hint); } /* Safari writes today's date in an empty one */
+
+.part > label { display: block; padding-bottom: 4px; }
+textarea { display: block; width: 100%; border: 0; resize: none; overflow: hidden; font: inherit; letter-spacing: inherit; color: inherit; user-select: text; -webkit-user-select: text; }
+textarea::placeholder { color: var(--hint); opacity: 1; }
+.part textarea { min-height: 52px; padding: 8px 10px; border-radius: 7px; background: var(--well); }
+textarea:focus, .panel h2 textarea:focus { outline: 2px solid var(--act); outline-offset: -1px; background: var(--write); }
+.which { min-width: 0; border: 0; }
+.which legend { padding-bottom: 2px; }
+/* The circle is ours: Safari's own, by night, hardly says which one is chosen. */
+.which input { appearance: none; -webkit-appearance: none; flex: none; width: 15px; height: 15px; border: 1.5px solid var(--soft); border-radius: 50%; background: var(--write); transform: translateY(2.5px); }
+.which input:checked { border: 4.5px solid var(--act); }
+.settle { border-top: 1px solid var(--line); padding-top: 13px; }
+.settle .part { padding-top: 9px; }
+.leave p + p { margin-top: 6px; }
+
+/* The text of an entry, as it is in its file. */
+.prose { line-height: 1.5; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.prose > * + * { margin-top: 8px; }
+.prose li + li { margin-top: 6px; }
+.prose li { position: relative; padding-left: 16px; }
+.prose ol li { padding-left: 24px; }
+.prose ol li::before { content: attr(value) '.'; position: absolute; left: 0; color: var(--soft); font-variant-numeric: tabular-nums; }
+.prose ul li::before { content: ''; position: absolute; left: 0; top: 8px; width: 4px; height: 4px; border-radius: 2px; background: var(--soft); }
+.prose code, .prose pre { font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; background: var(--well); }
+.prose code { padding: 1px 4px; border-radius: 4px; }
+.prose pre { padding: 9px 10px; border-radius: 7px; white-space: pre-wrap; }
+.prose a { color: var(--act); }
+.prose h3 + * { margin-top: 0; }
+#own-rules { padding: 9px 10px; border-radius: 7px; background: var(--well); } /* the person's own text, so that its titles are not taken for the panel's */
+.grade { display: inline-flex; align-items: baseline; gap: 2px; }
+.handed { padding: 12px; border-radius: 8px; background: var(--well); }
+.handed .link { padding-top: 8px; }
+
+#panel-foot:not(:empty) { padding-top: 14px; }
+#panel-foot small { display: block; padding-top: 8px; text-align: center; }
+.go {
+  display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 44px; padding: 8px 14px; border-radius: 10px; color: #fff;
+  background: #1f5fea linear-gradient(#1f5fea, #1149cb); transition: transform .14s var(--out), filter .14s ease;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), 0 1px 2px color-mix(in srgb, var(--shade) 30%, transparent), 0 8px 18px -10px rgb(20 80 216 / .7);
+}
+.go:enabled:hover { filter: brightness(1.07); }
+.go:enabled:active { transform: scale(.975); filter: brightness(.95); }
+.go:disabled { background: color-mix(in srgb, var(--tint) 10%, transparent); box-shadow: none; color: var(--soft); }
+.shut { display: none; }
+/* The entry of the page that the panel shows is on the same sheet. */
+.on, .on:hover { background: var(--pick) !important; box-shadow: 0 0 0 var(--ring), 0 1px 2px color-mix(in srgb, var(--shade) 12%, transparent), 0 8px 20px -10px color-mix(in srgb, var(--shade) 26%, transparent); }
+
+/* ---------- Today, and the goals ----------
+   Both fill the centre from side to side, with the space inside them: the lines that part Today go from edge to edge, and
+   the foot of the goals too. What scrolls fades at its end, but for a page that ends with its foot. */
+.main:has(> .now, > .aims) { display: flex; flex-direction: column; padding: 0; }
+.main.goes-on:has(.foot) { mask-image: none; }
+/* The subject of a page or of a part of it, a goal or a milestone: its words are small, its name large. */
+.subject { justify-self: start; min-width: 0; max-width: 100%; }
+.subject button { margin: -6px -10px; padding: 6px 10px; border-radius: 10px; }
+.subject small, .subject b { display: block; }
+/* A name, or what the person wrote, can be one word longer than its place: it goes on below. */
+.subject button, .need b, .later b, .step, .proj h3 { overflow-wrap: anywhere; }
+.next { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 24px; }
+.next .subject { font-size: 36px; line-height: 1.06; letter-spacing: -.034em; }
+.next .subject small { margin-bottom: 3px; }
+.next .count { padding-bottom: 5px; }
+.next .bar { grid-column: 1 / 3; gap: 0; margin: 22px -2px 0; }
+.next .bar button { padding: 4px 2px; border-radius: 6px; }
+.next.ask { grid-template-columns: minmax(0, 1fr); }
+.next.ask .subject { max-width: 580px; }
+.next.ask > p { max-width: 52ch; padding-top: 14px; line-height: 1.5; }
+
+.now { flex: 1 0 auto; display: flex; flex-direction: column; }
+.ahead { padding: 24px 28px 20px; }
+/* What is missing: a line like those of a project, that begins under the name and is as wide as the bar. */
+.need { grid-column: 1 / 3; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: baseline; gap: 0 10px; margin: 11px -12px 0; padding: 9px 12px; border-radius: 10px; }
+.need.free { grid-template-columns: minmax(0, 1fr) auto; }
+button.need.free b { color: var(--act); }
+/* With the mouse on the main button the piece of its task lights up halfway: that is what it works on. */
+.next .bar i { transition: background .2s ease; }
+body:has(#go:hover) .next:has(.need.on) .lacks i:not(.done) { background: color-mix(in oklab, var(--bar) 45%, transparent); }
+.later { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 14px; margin-top: 16px; }
+/* The dates, the names, the bars and the counts stand each on one line, however long a name is. */
+.later li, .later li > * { display: grid; grid-row: span 4; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); }
+.later li > * { width: calc(100% + 16px); margin: 0 -8px; padding: 7px 8px 8px; border-radius: 8px; color: inherit; text-decoration: none; }
+.later b { min-height: 2.56em; line-height: 1.28; text-wrap: balance; }
+.later .bar { margin: 11px 0 8px; }
+.further:hover { background: var(--touch); }
+
+.halves { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr); border-top: 1px solid var(--line); }
+.halves > section { min-width: 0; padding: 20px 20px 24px 28px; }
+.halves > section + section { border-left: 1px solid var(--line); padding: 20px 28px 24px 24px; }
+.halves h2 { margin-bottom: 8px; }
+.halves h3 { font-size: inherit; font-weight: 600; }
+.turn .row { padding-block: 7px; color: inherit; text-decoration: none; }
+.turn a.row:hover { background: var(--touch); }
+.turn .row span small { display: block; padding-top: 1px; }
+.turn .fold .icon { width: 1.12em; height: 1.12em; color: var(--soft); }
+.turn .no-light { flex: none; width: 1.12em; }
+.turn .opened { padding: 0 0 6px 18px; }
+.turn .opened .row { padding-block: 5px; }
+.need .tag, .turn .tag, .line .tag, .stuck .tag, .panel .row .tag { margin-right: 7px; }
+/* A dash for each task finished, a column for each hour: the shapes speak, the numbers come with the mouse. */
+.pace { display: grid; grid-template-columns: minmax(112px, 1fr) minmax(0, max-content); align-items: end; gap: 22px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pace h3, .pace .scale { font-size: 12px; font-weight: 400; line-height: 1.42; letter-spacing: .006em; color: var(--soft); }
+.pace h3 { margin-bottom: 8px; }
+.hours { display: grid; grid-template-columns: repeat(24, 1fr); gap: 1.5px; height: 26px; }
+.hours li { background: color-mix(in oklab, var(--act) calc(var(--p) * 100%), color-mix(in srgb, var(--tint) 14%, var(--table))); clip-path: polygon(0 12%, 100% 0, 100% 88%, 0 100%); }
+.scale { display: flex; justify-content: space-between; margin-top: 3px; }
+.weeks { display: flex; align-items: stretch; gap: 5px; height: 46px; }
+.weeks li { flex: 1; display: flex; flex-direction: column-reverse; gap: 1px; }
+.weeks i { height: 2.2px; background: color-mix(in oklab, var(--act) 72%, var(--table)); transform: skewY(-5deg); }
+.weeks li:last-child i { background: var(--act); }
+
+.key { display: flex; flex-wrap: wrap; gap: 2px 0; margin: -2px -6px 10px; font-size: 12px; line-height: 1.42; letter-spacing: .006em; color: var(--soft); }
+.key button { display: flex; align-items: baseline; gap: 5px; padding: 3px 6px; border-radius: 6px; }
+.key b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.key button:hover, .key [aria-pressed="true"] { background: color-mix(in srgb, var(--tint) 8%, transparent); }
+.proj { padding: 12px 0 13px; }
+.proj + .proj { border-top: 1px solid var(--line); }
+.proj header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.proj header > * { min-width: 0; }
+.lamps { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 24px)); gap: 3px 0; margin: 7px -2px 5px; }
+.lamps button { padding: 4px 2px; border-radius: 5px; line-height: 0; }
+.lamps .dim { opacity: .16; }
+.lamps .light { display: block; width: 100%; height: 14px; border-radius: 2.5px; }
+
+.aims { flex: 1 0 auto; padding: 24px 28px 20px; }
+.aims .next { margin-top: 44px; }
+.aim { margin-top: 24px; }
+.aim + .aim { padding-top: 22px; border-top: 1px solid var(--line); }
+.aim header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 20px; margin-bottom: 10px; }
+.aim .subject b { margin-bottom: 4px; font-size: 25px; line-height: 1.14; letter-spacing: -.025em; text-wrap: balance; }
+.step { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; width: calc(100% + 24px); margin: 0 -12px; padding: 10px 12px; border-radius: 10px; }
+.step time { padding-top: 1px; font-variant-numeric: tabular-nums; }
+.step b, .step small { display: block; }
+.step b { margin-bottom: 2px; }
+.step small { text-wrap: balance; }
+.step .bar { margin: 6px 0 6px; }
+.step.soon { padding-block: 13px; }
+.step.soon time { padding-top: 4px; }
+.aim > ol > .none { padding-left: 70px; }
+.past { display: flex; gap: 6px; margin: 4px 0 0 62px; }
+.past, .past button { font-size: 12px; line-height: 1.42; letter-spacing: .006em; color: var(--soft); }
+.past button { padding: 3px 8px; border-radius: 6px; }
+.past b { color: var(--ink); }
+.aims ~ .foot { flex: none; }
+
+/* In the panel: a new goal, written on one line that grows, and the tasks to tick. */
+#fresh-title { min-height: 0; }
+.ticks .row span small { display: block; }
+.ticks h3 { overflow-wrap: anywhere; }
+
+@media (max-height: 790px) {
+  .ahead, .aims { padding-top: 18px; }
+  .aim { margin-top: 18px; }
+  .aim + .aim { padding-top: 16px; }
+  .step { padding-block: 8px; }
+}
+@media (max-width: 671px) {
+  .halves { grid-template-columns: minmax(0, 1fr); }
+  .halves > section + section { border-left: 0; border-top: 1px solid var(--line); padding-left: 28px; }
+  .later { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .later li:nth-child(n + 3) { margin-top: 10px; }
+  .step { grid-template-columns: 52px minmax(0, 1fr); }
+  .step .how { grid-column: 2; }
+}
+@media (max-width: 479px) {
+  .ahead, .halves > section, .halves > section + section, .aims { padding-inline: 20px; }
+  .next .subject, .next .count { grid-column: 1 / 3; }
+  .next .count { padding: 8px 0 0; }
+  .need { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .need b { grid-column: 1 / 4; grid-row: 2; padding-top: 2px; }
+  .need.free { grid-template-columns: minmax(0, 1fr); }
+  .need.free b { grid-area: auto; padding-top: 0; }
+  .aim header { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .aims ~ .foot { padding-inline: 12px; }
+}
+
+/* ---------- the slanted piece (see bars.mjs) ----------
+   The light of a task is as tall as a capital letter and stands on the line of its text. */
+.light {
+  display: inline-block; flex: none; width: 1.12em; height: .74em; border-radius: .17em; transform: skewX(-11deg);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--c), #fff 42%) 0 8%, color-mix(in oklab, var(--c), #0d1a3a 20%) 14% 20%, var(--c) 32% 74%, color-mix(in oklab, var(--c), #fff 34%));
+  box-shadow: 0 1px 1.5px color-mix(in srgb, var(--shade) 20%, transparent);
+}
+/* The padding leaves room for the slant, so that a bar begins and ends where its text does. What is missing is empty. */
+.bar { display: flex; align-items: center; gap: max(2px, calc(var(--high) * .16)); padding: 0 calc(var(--high) * .1); }
+.bar button { display: block; flex: 1; min-width: 0; }
+.bar i {
+  display: block; flex: 1; position: relative; overflow: hidden; height: var(--high); border-radius: max(2px, calc(var(--high) * .18)); transform: skewX(-11deg);
+  background: color-mix(in srgb, var(--tint) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint) 14%, transparent);
+}
+.bar .done, .bar .filled::before {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--bar), #fff 26%), var(--bar) 46%, color-mix(in oklab, var(--bar), #0d1a3a 14%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .4), 0 1px 2px color-mix(in srgb, var(--shade) 25%, transparent);
+}
+.bar .filled::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--done); }
+.bar i:not(.filled):hover, .bar button:hover i { filter: brightness(1.12); }
+.bar i:not(.done, .filled):hover, .bar button:hover i:not(.done) { background: color-mix(in srgb, var(--tint) 18%, transparent); }
+
+/* ---------- Impostazioni, and the guide of the first start, which asks the same things ----------
+   The page scrolls as one: its name, two columns with a line between them, and the foot always in sight. */
+.main:has(> .set-head) { display: flex; flex-direction: column; padding: 0; }
+.set-head { padding: 24px 28px 20px; }
+.set-columns { flex: 1 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr); border-top: 1px solid var(--line); }
+.set-columns > section { padding: 20px 20px 28px 28px; }
+.set-columns > section + section { border-left: 1px solid var(--line); padding: 20px 28px 28px 24px; }
+.set-columns h2 { margin-bottom: 8px; }
+.set-columns h3 { padding: 18px 0 4px; font-size: 12px; font-weight: 400; line-height: 1.42; letter-spacing: .006em; color: var(--soft); }
+.set-columns .more { display: block; }
+/* What goes under the foot fades, as at the end of any part that goes on, into the colour it stands on. */
+.set-columns + .foot::before, .tray + .foot::before { content: ''; position: absolute; inset: auto 0 calc(100% + 1px); height: 26px; background: linear-gradient(transparent, var(--under, var(--table))); pointer-events: none; }
+.tray + .foot { --under: var(--tray); }
+
+/* What it is and what it does on the left, how it is now on the right; a choice wider than that goes under them. */
+.set { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1px 18px; padding: 12px 0; border-top: 1px solid var(--line); }
+.set-mine h2 + .set { border-top: 0; padding-top: 4px; }
+.set-mine .set + h2 { margin: 26px 0 2px; }
+.set-mine h2 + small { display: block; padding-bottom: 10px; }
+.set > :first-child { font-weight: 500; }
+.set > :nth-child(2) { grid-row: 1 / 3; grid-column: 2; }
+.set > small { grid-column: 1; max-width: 44ch; }
+.set small .link { display: block; width: max-content; max-width: 100%; margin-top: 2px; }
+.set.wide { grid-template-columns: minmax(0, 1fr); }
+.set.wide > :nth-child(2) { grid-row: 3; grid-column: 1; justify-self: start; margin-top: 7px; }
+/* Its explanation is in the panel: the words say so with their line, a card around them would weigh more than the row. */
+.set .link.on { background: none !important; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.main .set .link:hover { background: none; }
+
+.field { width: 100%; height: 32px; padding: 0 10px; border: 1px solid color-mix(in srgb, var(--tint) 15%, transparent); border-radius: 7px; background: var(--slip); font: inherit; letter-spacing: inherit; color: inherit; user-select: text; -webkit-user-select: text; }
+.field::placeholder { color: var(--hint); opacity: 1; }
+.field:focus { outline: 2px solid var(--act); outline-offset: -1px; background: var(--write); }
+.panel .field, .guide .field { background: var(--well); border-color: transparent; }
+.panel .field:focus, .guide .field:focus { background: var(--write); }
+.set .field { width: 140px; text-align: right; }
+.set #set-days { width: 62px; text-align: center; }
+.set.wide > .field { width: min(240px, 100%); margin-top: 7px; text-align: left; }
+/* A button that is not the main one, as tall as the field it stands by; in a narrow place it goes under it. */
+.with { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.with .field { flex: 1 1 200px; width: auto; min-width: 0; height: auto; min-height: 32px; padding: 5px 10px; line-height: 20px; }
+.choose { flex: none; min-height: 32px; padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--tint) 22%, transparent); border-radius: 7px; background: var(--slip); font-weight: 600; text-align: center; color: var(--act); }
+.choose:hover { background: var(--touch); }
+.then .choose { margin: 4px 10px 0 0; }
+.wrong, .then { display: block; padding-top: 3px; }
+.wrong { color: var(--full); }
+
+/* Its colour does not fade: as the computer goes from day to night, Safari would keep the old one. */
+.switch { position: relative; width: 40px; height: 24px; border-radius: 12px; background: var(--slot); }
+.switch::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 9px; background: #fff; box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 35%, transparent); transition: transform .2s var(--out), width .12s var(--out); }
+.switch[aria-checked="true"] { background: var(--lit); }
+.switch[aria-checked="true"]::after { transform: translateX(16px); }
+.switch:active::after { width: 22px; }
+.switch[aria-checked="true"]:active::after { transform: translateX(12px); }
+.switch:disabled { opacity: .45; }
+.seg { display: inline-flex; padding: 2px; border-radius: 8px; background: color-mix(in srgb, var(--tint) 7%, transparent); }
+.seg button { padding: 4px 12px; border-radius: 6px; color: var(--soft); }
+.seg button:hover { color: var(--ink); }
+.seg [aria-pressed="true"] { background: var(--knob); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px color-mix(in srgb, var(--shade) 20%, transparent); }
+
+/* A project, or a folder: its name over its path, and how much there is in it. */
+.two { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; width: calc(100% + 20px); margin: 0 -10px; padding: 8px 10px; border-radius: 8px; }
+.two > * { overflow-wrap: anywhere; }
+.two .count { grid-area: 1 / 2 / 3; align-self: center; }
+.unread > * + * { margin-top: 6px; }
+
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 22px; gap: 6px; margin-top: 6px; }
+.pair .wrong { grid-column: 1 / 4; padding: 0; }
+.told-name { align-self: center; overflow-wrap: anywhere; }
+.its-areas > .field { margin-top: 6px; }
+.its-areas > .says + .says { padding-top: 8px; }
+.pair.heads { margin-top: 14px; }
+.its-areas > .leave { padding: 6px 0 8px; }
+.cut { display: grid; place-items: center; border-radius: 6px; color: var(--soft); }
+.panel .cut .icon { width: 12px; height: 12px; }
+.cut:hover { background: color-mix(in srgb, var(--tint) 8%, transparent); color: var(--ink); }
+
+/* The square of a tick is ours too: Safari's own, by night, loses its ground once it is chosen. */
+:is(.picks, .ticks) input { appearance: none; -webkit-appearance: none; flex: none; width: 16px; height: 16px; border: 1.5px solid var(--soft); border-radius: 4px; background: var(--write); transform: translateY(3px); }
+:is(.picks, .ticks) input:checked { border-color: var(--act); background: var(--act); }
+:is(.picks, .ticks) input:checked::after { content: ''; display: block; width: 100%; height: 100%; background: var(--sheet); clip-path: polygon(14% 52%, 26% 40%, 42% 57%, 74% 20%, 87% 32%, 43% 81%); }
+
+/* The guide: over the window still empty, with the button right under what it asks. */
+.guided .panel, .guided #alarms { visibility: hidden; }
+.guided .links [aria-current] { background: none; font-weight: inherit; } /* no page is on screen yet */
+.veil { position: fixed; inset: 0; z-index: 8; display: grid; grid-template-rows: minmax(0, 1fr); justify-items: center; padding: min(14vh, 120px) 16px 16px; background: light-dark(rgb(13 26 58 / .18), rgb(0 0 0 / .35)); }
+.guide { align-self: start; display: flex; flex-direction: column; width: min(540px, 100%); max-height: 100%; overflow: hidden; border-radius: 16px; background: var(--sheet); box-shadow: 0 0 0 1px color-mix(in srgb, var(--tint) 8%, transparent), 0 24px 70px color-mix(in srgb, var(--shade) 30%, transparent); }
+.guide h1 { overflow-wrap: anywhere; font-size: 25px; font-weight: 600; line-height: 1.14; letter-spacing: -.025em; text-wrap: balance; outline: 0; }
+.guide .way { display: flex; align-items: center; gap: 14px; padding: 20px 28px 0; }
+.guide .way .bar { flex: 1; gap: 4px; }
+.guide .asks { position: relative; flex-shrink: 99; min-height: 0; overflow: auto; padding: 22px 28px 6px; }
+.guide .lead { padding: 8px 0 18px; line-height: 1.5; }
+.guide #guide-name { height: 40px; }
+.guide .after { display: block; padding: 7px 0 14px; }
+.guide .set small { padding-right: 12px; }
+.guide .set:not(:has(small)) > :first-child { grid-row: 1 / 3; }
+.guide h3 { padding: 14px 0 4px; font-size: 12px; font-weight: 400; line-height: 1.42; letter-spacing: .006em; color: var(--soft); }
+.picks .row { width: 100%; margin: 0; padding: 8px 0; }
+.picks .row:hover { background: none; }
+.picks .row b, .picks .row span > small { display: block; }
+.picks .row b { font-weight: 400; }
+.picks .row > small { align-self: center; }
+.picks .wrong, .picks .told { padding: 0 0 8px 26px; }
+.panel .told { padding: 14px 0; }
+.its-work .told { padding: 5px 0 2px; }
+/* What a choice does stands under its levels, as it changes with them. */
+.its-work .set.wide { row-gap: 7px; }
+.its-work .set.wide > :nth-child(2) { grid-row: auto; margin-top: 0; }
+/* A reviewer's name can be longer than the panel: its button goes on a line of its own, and there the name wraps. */
+.its-work .seg { flex-wrap: wrap; max-width: 100%; }
+.its-work .seg button { overflow-wrap: anywhere; }
+.its-work h3 + small { display: block; padding-bottom: 8px; }
+.its-work dl { margin-top: 9px; }
+.its-work dd { align-items: baseline; }
+.its-work dd small { flex-basis: 100%; }
+.its-work .commands { margin-top: 7px; }
+.sample { display: flex; align-items: center; gap: 13px; margin-bottom: 16px; padding: 14px 16px; border-radius: 12px; background: var(--well); }
+.sample svg { width: 30px; height: 30px; }
+/* An example of what Today says of the next milestone, drawn small. */
+.sample.aimed { display: block; margin-bottom: 13px; padding: 11px 16px 12px; }
+.aimed small { display: block; }
+.aimed .to { display: block; margin: 1px 0 10px; font-size: 20px; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }
+.aimed .from { display: flex; align-items: baseline; gap: 10px; margin-top: 10px; }
+.helps li + li { margin-top: 6px; }
+.helps p { line-height: 1.5; color: var(--soft); }
+/* What is to be written stands still over the buttons, while the explanation scrolls; a name too long for a goal scrolls in its
+   own box, and does not push them away. */
+.guide .form:not(:empty) { padding: 12px 28px 0; }
+.guide .form textarea { min-height: 0; max-height: 34vh; overflow: auto; }
+.guide .form .by { display: flex; align-items: baseline; gap: 8px; padding-top: 9px; }
+.guide .form .by label { color: var(--soft); }
+.guide .form .by .icon { width: 10px; height: 10px; }
+.told { display: flex; align-items: baseline; gap: 9px; line-height: 1.5; }
+#guide-away:not(:empty) { display: flex; align-items: baseline; gap: 9px; line-height: 1.5; min-height: 0; overflow: auto; margin: 18px 28px 0; padding: 12px 14px; border-radius: 12px; background: rgb(247 181 0 / .16); } /* in a low window it scrolls too, once the question has given all its room */
+#guide-away > div { min-width: 0; overflow-wrap: anywhere; }
+#guide-away p, #guide-away pre { padding-top: 6px; }
+.guide .ends { display: flex; align-items: center; justify-content: flex-end; gap: 20px; padding: 18px 28px 24px; }
+.guide .ends > :first-child:not(.go) { margin-right: auto; }
+.guide .ends > * { white-space: nowrap; }
+.guide .go { width: auto; min-width: 150px; padding: 8px 24px; text-align: center; }
+
+@media (max-width: 1240px) { .set .field { width: 112px; } }
+@media (max-width: 671px) {
+  .set-columns { grid-template-columns: minmax(0, 1fr); }
+  .set-columns > section + section { border-left: 0; border-top: 1px solid var(--line); padding-left: 28px; }
+}
+@media (max-width: 479px) {
+  .set-columns > section, .set-columns > section + section { padding-inline: 20px; }
+  .set-head { padding-inline: 20px; }
+  .set-columns + .foot { padding-inline: 12px; }
+  .guide .way, .guide .asks, .guide .form:not(:empty), .guide .ends { padding-inline: 20px; }
+  .guide .ends { flex-wrap: wrap; gap: 14px; }
+  .guide .go { flex: 1 0 100%; min-width: 0; padding-inline: 16px; }
+}
+
+/* ---------- what passes over the window: the name of a piece under the mouse, a message ---------- */
+#tip, #notice { position: fixed; z-index: 9; background: var(--ink); color: var(--over); opacity: 0; pointer-events: none; }
+#tip { max-width: calc(100vw - 16px); padding: 5px 9px; border-radius: 6px; }
+#tip.visible { opacity: 1; }
+#notice { left: 50%; bottom: 22px; width: max-content; max-width: min(560px, 90vw); padding: 9px 16px; border-radius: 9px; transform: translate(-50%, 10px); transition: opacity .14s ease, transform .14s ease; }
+#notice.visible { opacity: 1; transform: translate(-50%, 0); transition: opacity .22s var(--out), transform .22s var(--out); }
+#notice.visible:has(button) { pointer-events: auto; }
+#notice button { margin-left: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- when not all is well ---------- */
+.alarm { display: flex; align-items: baseline; gap: 9px; padding: 10px 28px; background: rgb(247 181 0 / .16); box-shadow: inset 0 -1px 0 var(--line); }
+.alarm p { flex: 1; }
+.alarm .link { flex: none; }
+.alone h1 { max-width: 18ch; outline: 0; }
+.main .alone .lead { padding-bottom: 0; }
+.alone .commands { margin-top: 18px; gap: 4px 18px; }
+.reading { display: flex; gap: 7px; margin-top: 22px; font-size: 14px; }
+.reading .light { --c: var(--act); opacity: .25; animation: lit 1.4s ease-in-out calc(var(--n) * .12s) infinite; }
+@keyframes lit { 0%, 70%, 100% { opacity: .25; } 25% { opacity: 1; } }
+/* With nobody to ask, the left column keeps the name alone: nothing in it leads anywhere. */
+.mute .side > :not(.brand), .mute .top button { visibility: hidden; }
+
+/* ---------- a window lower or narrower than it was drawn for ---------- */
+@media (max-width: 1240px) { body { grid-template-columns: 240px minmax(0, 1fr) 288px; } }
+/* The panel slides over the page when something is chosen, and closes with its cross, with Esc or with a click beside it. */
+@media (max-width: 1099px) {
+  body { grid-template-columns: 240px minmax(0, 1fr); }
+  .panel {
+    position: fixed; inset: 0 0 0 auto; z-index: 6; width: min(340px, 100%); transform: translateX(104%); visibility: hidden;
+    transition: transform .22s var(--out), visibility 0s .22s; box-shadow: -12px 0 40px color-mix(in srgb, var(--shade) 20%, transparent);
+  }
+  .panel::before { display: none; }
+  .panel-open .panel { transform: none; visibility: visible; transition: transform .22s var(--out); }
+  .shut { display: grid; place-items: center; position: absolute; right: 12px; top: 12px; width: 30px; height: 30px; border-radius: 8px; color: var(--soft); }
+  .shut:hover { background: var(--touch); color: var(--ink); }
+  .shut svg { width: 16px; height: 16px; }
+  .state { padding-right: 34px; }
+  /* A page with nothing to choose has in the panel what there is to do: there it stands under the page, always in sight. */
+  .panel-under { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .panel-under .side { grid-row: 1 / 5; }
+  .panel-under .panel { position: relative; inset: auto; grid-area: 4 / 2; width: auto; max-height: 46vh; transform: none; visibility: visible; box-shadow: inset 0 1px 0 var(--line); }
+  .panel-under .shut { display: none; }
+}
+/* The left column too: it opens over the page, and the bar on top keeps the limits in sight. */
+@media (max-width: 919px) {
+  body { grid-template-columns: minmax(0, 1fr); }
+  #alarms { grid-area: 2 / 1; }
+  .main { grid-area: 3 / 1; }
+  .panel-under .panel { grid-area: 4 / 1; }
+  .top { grid-area: 1 / 1; display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--side); }
+  .top .brand svg { width: 20px; height: 20px; }
+  .menu { display: grid; place-items: center; width: 32px; height: 32px; margin-left: -6px; border-radius: 8px; }
+  .menu svg { width: 16px; height: 16px; }
+  .menu:hover, .nearest:hover { background: var(--touch); }
+  .nearest { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-left: auto; padding: 6px 8px; border-radius: 8px; }
+  .nearest .limit { display: flex; align-items: center; gap: 6px; }
+  .nearest .bar { width: 72px; }
+  .side {
+    position: fixed; inset: 0 auto 0 0; z-index: 7; width: 260px; transform: translateX(-104%); visibility: hidden;
+    transition: transform .22s var(--out), visibility 0s .22s; box-shadow: 12px 0 40px color-mix(in srgb, var(--shade) 20%, transparent);
+  }
+  .menu-open .side { transform: none; visibility: visible; transition: transform .22s var(--out); }
+}
+@media (max-width: 671px) { .nearest .bar { display: none; } }
+@media (max-width: 479px) { .top .brand span { display: none; } .main, .alarm { padding-inline: 20px; } }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; transition-delay: 0s !important; } .reading .light { animation: none; opacity: .6; } }
+
+/* What Zordon wrote, still to put in a commit. */
+.written li + li { padding-top: 10px; }
+.written small { display: block; overflow-wrap: anywhere; }
+.who small .link.on { background: none !important; box-shadow: none !important; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.panel .from-plan { display: block; margin-top: 4px !important; }
+.batches .why { padding: 4px 0 10px; }
+.batches .why .commands { margin-top: 6px; }
+
+/* Where the bugs and the proposals are: a list the person has elsewhere, the files a project says, the one a note goes in. */
+.elsewhere > .link { font-size: 12px; line-height: 1.42; }
+.elsewhere > .link.on { background: none !important; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.said + .said { padding-top: 9px; }
+.said label { display: block; padding-bottom: 2px; font-size: 12px; line-height: 1.42; letter-spacing: .006em; color: var(--soft); }
+.said p { overflow-wrap: anywhere; }
+.said p + p { padding-top: 4px; }
+.panel .part .said + small { padding-top: 7px; }
+.panel .part .said p small { padding-top: 0; }
+.row .does { flex: none; }

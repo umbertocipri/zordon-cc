@@ -1,0 +1,18 @@
+// Copied as keychain-stand-in.mjs beside claude-stand-in.mjs (see claude-stand-in.txt), which runs it.
+//
+// The Keychain's command as the tests stand it in (see claude-stand-in.txt), run as a process of its own. How it answers
+// comes from the scenario's `keychain`: { stdout, exit, delay, hang }. Without one it ends as macOS's command does when
+// the item does not exist, with 44 and nothing printed; with a stdout and no exit, it ends with 0. `delay` waits that
+// many milliseconds first; `hang` never ends, as a permission window nobody answers.
+
+import fs from 'node:fs';
+
+let keychain = {};
+try { keychain = JSON.parse(fs.readFileSync(process.env.ZORDON_TEST_CLAUDE, 'utf8')).keychain ?? {}; } catch { /* no scenario */ }
+if (keychain.hang) setInterval(() => {}, 1000);
+else {
+  setTimeout(() => {
+    if (keychain.stdout !== undefined) process.stdout.write(keychain.stdout);
+    process.exitCode = keychain.exit ?? (keychain.stdout !== undefined ? 0 : 44);
+  }, keychain.delay ?? 0);
+}

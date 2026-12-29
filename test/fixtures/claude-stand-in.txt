@@ -1,0 +1,112 @@
+// Copied by the tests into a folder of their own as claude-stand-in.mjs, beside keychain-stand-in.mjs: kept here as
+// text, since the test runner runs every .mjs and .js file under test/ as a test.
+//
+// A stand-in for what Zordon reads Claude's limits from, loaded first in every copy of Zordon the tests start (see
+// `isolated` in server.test.mjs): the Keychain's command and the network. With it no copy can read the login of the
+// person running the tests, nor reach Anthropic or anything else. What each answers comes from the scenario file named
+// by ZORDON_TEST_CLAUDE, read again at each call, so that a test can change it between two attempts; without one, the
+// Keychain holds no login and the network is off. Every call is written down in the scenario's `log`, one JSON a line.
+//
+// Scenario: { log, platform, keychain, usage }.
+// - platform: the system the copy believes it runs on, 'darwin', 'linux' or 'win32'; on 'win32' the home folder comes
+//   from USERPROFILE, as Node takes it there.
+// - keychain: what the command answers (see keychain-stand-in.txt). It runs as a real process, so that its exit code,
+//   its output cap and its timeout are Node's own.
+// - usage: Anthropic's answer, { status, body } with body as text or JSON; `location` and `followed` for a redirect, the
+//   answer at the other end if it is followed; `hang: 'headers'` or `'body'` for an answer that never comes, or never
+//   ends, until the request's signal aborts it; `fail`, the message of a network error; `stream: { chunk, count }` for an
+//   answer with no Content-Length sent in `count` chunks of `chunk` bytes, each pulled only when read, and written
+//   down in the log as { pulled: n } once it ends or is cancelled, { cancelled: true } if the reader gave it up.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const childProcess = require('node:child_process');
+const KEYCHAIN_SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'keychain-stand-in.mjs');
+
+const scenario = () => {
+  const file = process.env.ZORDON_TEST_CLAUDE;
+  if (!file) return {};
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+};
+const write = (entry) => {
+  const { log } = scenario();
+  if (log) fs.appendFileSync(log, JSON.stringify(entry) + '\n');
+};
+
+const { platform } = scenario();
+if (platform) {
+  Object.defineProperty(process, 'platform', { value: platform });
+  if (platform === 'win32') {
+    const homedir = os.homedir;
+    os.homedir = () => process.env.USERPROFILE || homedir.call(os);
+  }
+}
+
+// Any command named security, wherever it is looked for, runs the stand-in instead, without this module.
+const execFile = childProcess.execFile, run = promisify(execFile);
+const isKeychain = (file) => path.basename(String(file)) === 'security';
+const keychainOptions = (options) => ({ ...options, env: { ...(options?.env ?? process.env), NODE_OPTIONS: '' } });
+function execFileStandIn(file, args, options, callback) {
+  if (!isKeychain(file)) return execFile.apply(this, arguments);
+  write({ keychain: String(file), args });
+  if (typeof options === 'function') [options, callback] = [{}, options];
+  return execFile.call(this, process.execPath, [KEYCHAIN_SCRIPT, ...args], keychainOptions(options), callback);
+}
+execFileStandIn[promisify.custom] = (file, args, options) => {
+  if (!isKeychain(file)) return run(file, args, options);
+  write({ keychain: String(file), args });
+  return run(process.execPath, [KEYCHAIN_SCRIPT, ...args], keychainOptions(options));
+};
+childProcess.execFile = execFileStandIn;
+syncBuiltinESMExports();
+
+// The network: every request is written down, with its headers, and answered from the scenario.
+const aborted = (signal) => new Promise((_, reject) => {
+  if (!signal) return; // nothing would ever end it
+  if (signal.aborted) reject(signal.reason);
+  signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+});
+function respond(answer = {}, signal) {
+  if (answer.stream) {
+    const { chunk, count } = answer.stream;
+    let pulled = 0;
+    const body = new ReadableStream({
+      pull(controller) {
+        if (pulled === count) { controller.close(); write({ pulled, ended: true }); return; }
+        pulled++;
+        controller.enqueue(new Uint8Array(chunk).fill(120));
+      },
+      cancel() { write({ pulled, cancelled: true }); },
+    }, { highWaterMark: 0 });
+    return new Response(body, { status: answer.status ?? 200 });
+  }
+  const text = typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body ?? {});
+  if (answer.hang !== 'body') return new Response(text, { status: answer.status ?? 200, headers: { 'content-type': 'application/json' } });
+  const body = new ReadableStream({ start(controller) {
+    controller.enqueue(new TextEncoder().encode(text.slice(0, 10)));
+    aborted(signal).catch((e) => controller.error(e));
+  } });
+  return new Response(body, { status: answer.status ?? 200 });
+}
+globalThis.fetch = async (url, init = {}) => {
+  const usage = scenario().usage;
+  write({ fetch: String(url), method: init.method ?? 'GET', headers: Object.fromEntries(new Headers(init.headers)),
+    redirect: init.redirect ?? 'follow', signal: Boolean(init.signal) });
+  if (!usage) throw new TypeError('fetch failed: no network in the tests');
+  if (usage.fail) throw new TypeError(usage.fail);
+  if (usage.hang === 'headers') return aborted(init.signal);
+  if (usage.status >= 300 && usage.status < 400) {
+    if (init.redirect === 'error') throw new TypeError('fetch failed: redirect');
+    if (init.redirect !== 'manual') {
+      write({ fetch: usage.location, followed: true });
+      return respond(usage.followed, init.signal);
+    }
+  }
+  return respond(usage, init.signal);
+};

@@ -1,0 +1,6 @@
+# The data of whoever uses Zordon: state, cache, the permanent summary of conversations, logs.
+# They are personal and never go in a commit.
+/data/
+# The paths of the followed projects and the personal settings.
+/config.json
+.DS_Store

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="{{language}}" data-look="{{look}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="">
+<title>Zordon | Command Center</title>
+<!-- The Z logo, on a dark screen so that it reads on light and dark tab bars alike. -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M9 2H30V23L23 30H2V9Z' fill='%23060A13' stroke='%23A9DCFF' stroke-width='2.2'/><path d='M10 10h12L10 22h12' fill='none' stroke='%23A9DCFF' stroke-width='3.4' stroke-linecap='square'/></svg>">
+<link rel="stylesheet" href="/window.css">
+</head>
+<body>
+<!-- The three parts, the left column, the page and what is chosen in it, stay where they are: only what they hold is
+     drawn again. In a narrow window the bar on top takes the place of the left column, which opens over the page. -->
+<header class="top">
+  <button class="menu" id="menu" aria-expanded="false" aria-controls="side">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+  </button>
+  <div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="M9 2H30V23L23 30H2V9Z" stroke-width="2.2"/><path d="M10 10h12L10 22h12" stroke-width="3.4" stroke-linecap="square"/></svg><span>Command Center</span></div>
+  <button class="nearest" id="nearest" hidden></button>
+</header>
+<nav class="side" id="side">
+  <div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true"><path d="M9 2H30V23L23 30H2V9Z" stroke-width="2.2"/><path d="M10 10h12L10 22h12" stroke-width="3.4" stroke-linecap="square"/></svg><span>Command Center</span></div>
+  <ul class="links" id="pages"></ul>
+  <h2 id="projects-title" hidden></h2>
+  <ul class="links projects" id="projects" aria-labelledby="projects-title" hidden></ul>
+  <section class="limits" id="limits" hidden></section>
+  <ul class="links last" id="last"></ul>
+</nav>
+<div id="alarms" role="status"></div>
+<main class="main" id="view">
+  <!-- What the first reading shows until the data are here; a server older than this page fills in no words. -->
+  <div class="alone"><h1>{{reading}}</h1><p class="lead">{{readingHelp}}</p>
+    <div class="reading" aria-hidden="true"><i class="light" style="--n:0"></i><i class="light" style="--n:1"></i><i class="light" style="--n:2"></i><i class="light" style="--n:3"></i><i class="light" style="--n:4"></i><i class="light" style="--n:5"></i><i class="light" style="--n:6"></i></div></div>
+</main>
+<aside class="panel" id="panel">
+  <div id="panel-head"></div>
+  <div id="panel-body"></div>
+  <div id="panel-foot"></div>
+  <button class="shut" id="panel-close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</aside>
+<!-- The guide of the first start, over all of it (see guide.mjs). -->
+<div class="veil" id="guide" hidden>
+  <section class="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="way" id="guide-way"></div>
+    <div id="guide-away" role="status"></div>
+    <div class="asks" id="guide-asks"></div>
+    <div class="form" id="guide-form"></div>
+    <div class="ends" id="guide-ends"></div>
+  </section>
+</div>
+<div id="tip" aria-hidden="true"></div>
+<div id="notice" role="status" aria-live="polite"></div>
+<script>
+// Runs when the page's script, or one it imports, does not load. A Zordon that was on before an update gives this file
+// from the disk, already the new one, and answers 404 to the others, which it does not know: the page then says itself
+// that this Zordon is older, and what replaces it. Any other failure is said as data that cannot be read. The words come
+// from the catalog, which that Zordon knows. With nobody to answer, as when the page is reloaded while it loads, nothing
+// is said.
+async function notLoaded() {
+  const words = await (await fetch('/locales/' + document.documentElement.lang + '.json')).json();
+  const older = navigator.platform.startsWith('Mac') ? 'page.olderMac' : 'page.older';
+  const unknown = (await fetch('/window.mjs')).status === 404, said = document.createElement('p');
+  said.textContent = words[unknown ? older : 'page.unreadableStart'];
+  document.getElementById('view').replaceChildren(said);
+  if (!unknown) return;
+  // That Zordon does not know the stylesheet either: a few lines here, so that the sentence is not bare text on white.
+  document.body.replaceChildren(said);
+  document.body.style.cssText = 'max-width: 40em; margin: 12vh auto; padding: 0 24px; background: #0B1024; color: #E4EEFB; font: 18px/1.6 system-ui, sans-serif';
+}
+</script>
+<script type="module" src="/window.mjs" onerror="notLoaded().catch(() => {})"></script>
+</body>
+</html>

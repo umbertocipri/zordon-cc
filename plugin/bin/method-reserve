@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+// method-reserve: books the number of the next review round, in a project whose .claude/method.json has `reviews`.
+//
+//   method-reserve [--type code|plan|consult] [--plan <plan id>] [--batches <codes>]
+//
+// It creates `request-R-<n>.md`, with `ID:`, the lines of the options and a comment, and `feedback-R-<n>.md`, with
+// `<!-- awaiting review -->`, in the manifest's review folder of the repository's main working folder, also when
+// called from a worktree. Then it prints three lines: the ID, the request and the feedback, as absolute paths. The
+// conversation that booked reads the request and writes it whole, as the skill `review` teaches.
+//
+// Exit 0 when booked; 1 when nothing was booked, or the booking is only in part (the message says which, with both
+// paths); 2 when the command is used wrongly. Messages go to stderr, in ZORDON_CC_LANG (it, en), English when it is
+// unset or unknown. The logic, and why two conversations at once never take the same number, is in
+// ../method/reserve.mjs.
+//
+// Its only imports are dynamic `import()` calls, for the reason method-check gives: Node takes a file without
+// extension for CommonJS or for an ES module depending on its version and on the nearest package.json; this runs as
+// both.
+
+main().then((code) => { process.exitCode = code; }, (e) => {
+  console.error(`method-reserve: ${e.message}`);
+  process.exitCode = 1;
+});
+
+async function main() {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { reserve, requestText, Refusal } = await import('../method/reserve.mjs');
+  const { shorten } = await import('../method/format.mjs');
+  const { translator } = await import('../method/i18n.mjs');
+  const LANGUAGES = ['it', 'en'];
+
+  // The catalogs sit next to the real file of this script, which a plugin may reach through a link: neither
+  // import.meta nor __dirname exists in both module systems.
+  const folder = path.join(path.dirname(fs.realpathSync(process.argv[1])), '..', 'method', 'locales');
+  const load = (language) => JSON.parse(fs.readFileSync(path.join(folder, `${language}.json`), 'utf8'));
+  const language = LANGUAGES.includes(process.env.ZORDON_CC_LANG) ? process.env.ZORDON_CC_LANG : 'en';
+  const english = load('en');
+  const t = translator(language, language === 'en' ? english : load(language), english);
+  // Paths come from the disk: printed cleaned, like any text from there.
+  const clean = (params) => Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'string' ? shorten(v, 4096) : v]));
+  const say = (code, params = {}) => console.error(`method-reserve: ${t(code, clean(params))}`);
+  const usage = () => {
+    console.error(t('reserve.usage'));
+    return 2;
+  };
+
+  const fields = {};
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 2) {
+    const key = /^--(type|plan|batches)$/.exec(args[i])?.[1];
+    if (!key || key in fields || i + 1 === args.length) return usage();
+    fields[key] = args[i + 1];
+  }
+  const two = (x) => String(x).padStart(2, '0');
+  const d = new Date();
+  const comment = t('reserve.comment', {
+    date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`,
+  });
+
+  // A value the request would not hold is a wrong use, told before anything is looked up.
+  try {
+    requestText(1, fields, comment);
+  } catch (e) {
+    if (!(e instanceof Refusal)) throw e;
+    say(e.code, e.params);
+    return usage();
+  }
+
+  try {
+    const { id, request, feedback } = await reserve(process.cwd(), fields, { comment });
+    console.log([id, request, feedback].map((line) => shorten(line, 4096)).join('\n'));
+    return 0;
+  } catch (e) {
+    // Anything but a Refusal comes before the request exists: bookFrom turns every later failure into one.
+    if (e instanceof Refusal) say(e.code, e.params);
+    else say('reserve.failed', { why: e.message });
+    return 1;
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "method": 1,
+  "plans": ["plans/*.md"],
+  "areas_from_paths": true,
+  "reviews": { "folder": "reviews", "from": "R-40", "reviewer": "codex" },
+  "areas": [
+    { "id": "web",        "name": "Web",         "app": true },
+    { "id": "mobile",     "name": "Mobile",      "app": true },
+    { "id": "desktop",    "name": "Desktop",     "app": true },
+    { "id": "prototypes", "name": "Prototypes" },
+    { "id": "research",   "name": "Research" },
+    { "id": "infra",      "name": "Infra/ops" },
+    { "id": "shared",     "name": "Shared" }
+  ]
+}
