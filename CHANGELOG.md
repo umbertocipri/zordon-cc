@@ -4,6 +4,12 @@ What changes in Zordon, newest first. One number covers the whole app, the serve
 plugin, and it lives in `plugin/.claude-plugin/plugin.json`. The middle number rises for something new you can use,
 the last one for a fix or a change nobody sees.
 
+## [0.45.9] - 2026-12-29
+
+### Changed
+
+- **The README says why Zordon was built, and how your goals lead the work**, right after its first picture.
+
 ## [0.45.8] - 2026-12-29
 
 ### Changed

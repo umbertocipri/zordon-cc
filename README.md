@@ -2,7 +2,7 @@
 
 **See where all your Claude Code projects stand, what is waiting for you, and how to pick each one up again.**
 
-Zordon is two things that work together:
+You give Zordon your goals and their dates, and it puts the work of all your projects in order around them. It is two things that work together:
 
 - **A page on your own computer**, the Command Center. It reads the conversations Claude Code saves on disk and turns them
   into tasks, project by project: what is in progress, where each task stopped, the prompt to resume it, and what matters
@@ -15,6 +15,27 @@ Zordon is two things that work together:
 Zordon calls no model, needs no account, and has no packages to install.
 
 ![Today: the next milestone, what waits for you, the open tasks of each project and, on the right, the task chosen with its plan and the button that resumes it](public/zordon.png)
+
+## Why I built it
+
+With Claude Code I could suddenly build many things at once. Keeping hold of them was another matter:
+
+- **Work got lost.** Months later I found a piece of a plan I had never built, and only because of a bug.
+- **Every restart was by hand.** I asked Claude for a prompt, pasted it into a new conversation and read everything again. It
+  covered one job, never the whole project.
+- **Everything looked equally urgent.** A lot was under way, and nothing told me what came first, or what I was doing it for.
+- **The endless list made me anxious.** Hiding the old work was no cure: I wanted to miss nothing, and still know where to look.
+
+So I built Zordon around what was missing: where I want to get.
+
+## Your goals lead the work
+
+- You write where you want to get and by when, with the milestones on the way.
+- Each task, in any project, can lead to one of them. The closer the date, the higher the task.
+- The page opens on the next milestone: how much is done, and what is still missing.
+- Claude knows your goals too. When new work starts it asks you which one it is for, and the task keeps the answer.
+
+![The goals: each with its milestones, their dates, the tasks still to do and how many are done](public/zordon-goals.png)
 
 ## Install
 
@@ -41,10 +62,6 @@ projects, and how much of your Claude and Codex plan limits you have used.
 plan, its conversations and one button that resumes it in VS Code, or copies the prompt.
 
 ![The page of a project, in the dark look: the tasks in progress, what waits for you, and the notes, the bugs and the proposals still to start](public/zordon-project.png)
-
-**Your goals**, with their milestones and dates: the closer a date, the higher its tasks.
-
-![The goals: each with its milestones, their dates, the tasks still to do and how many are done](public/zordon-goals.png)
 
 Nothing is hidden or closed because time passes, and Zordon keeps a summary of the conversations Claude Code deletes after 30
 days. The page speaks English and Italian, and has a light look and a dark one.
