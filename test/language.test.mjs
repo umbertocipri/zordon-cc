@@ -27,7 +27,7 @@ const CATALOGS = [
 
 // The files whose text is English (a folder ends with /). A file still written in Italian joins the list once
 // translated.
-const ENGLISH = ['plugin/', 'test/', 'locales/', 'server.mjs', 'public/', 'start.command', 'README.md', 'CHANGELOG.md', '.claude-plugin/'];
+const ENGLISH = ['plugin/', 'test/', 'locales/', 'server.mjs', 'public/', 'start.command', 'README.md', 'GUIDE.md', 'CHANGELOG.md', '.claude-plugin/'];
 
 // Italian allowed in those files. `allow` removes from each line what may stay; without it the whole file is exempt.
 const EXCEPTIONS = [

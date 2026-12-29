@@ -196,7 +196,7 @@ function loadConfig() {
 let config = await fromHome(loadConfig, inEnglish);
 
 // The settings taken from the file as it is now: before each page, whose language is one of them (see respond), and before
-// each change, which writes the whole file. What Zordon read at its start would undo what was written since. The README has
+// each change, which writes the whole file. What Zordon read at its start would undo what was written since. The guide has
 // the person write port and autoStart by hand, or Claude for them; language and talk reach Claude from the file, at each
 // conversation (see plugin/method/start.mjs), so the page must show the same ones. One taken away from the file is back to
 // its default, or not chosen when it has none. A file that is gone, or that cannot be read, changes nothing.

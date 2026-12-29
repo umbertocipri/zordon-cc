@@ -8058,11 +8058,11 @@ for (const [api, name] of [[fs, 'readFileSync'], [fs, 'readFile'], [fs.promises,
   } finally { await stop(server); }
 });
 
-test('the list of the page\'s files holds everything in its folder, but the licence of the font, the picture of the README and itself', () => {
+test('the list of the page\'s files holds everything in its folder, but the licence of the font, the pictures of the README and itself', () => {
   const folder = fs.readdirSync(path.join(ROOT, 'public'), { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
     .map((f) => path.relative(ROOT, path.join(f.parentPath, f.name)).split(path.sep).join('/'));
   const unlisted = folder.filter((f) => ![...PAGE, ...FONTS].some((x) => x.file === f)).sort();
-  assert.deepEqual(unlisted, ['public/files.mjs', 'public/fonts/geologica-OFL.txt', 'public/zordon.png']);
+  assert.deepEqual(unlisted, ['public/files.mjs', 'public/fonts/geologica-OFL.txt', 'public/zordon-goals.png', 'public/zordon-project.png', 'public/zordon.png']);
   assert.deepEqual([...PAGE, ...FONTS].filter((x) => !folder.includes(x.file)), []);
   assert.equal(new Set(SERVED.map((x) => x.address)).size, SERVED.length, 'an address given to two files');
   assert.deepEqual([...PAGE, ...FONTS].filter((x) => !x.type), [], 'a file of a type the list does not know');

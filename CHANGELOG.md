@@ -4,6 +4,31 @@ What changes in Zordon, newest first. One number covers the whole app, the serve
 plugin, and it lives in `plugin/.claude-plugin/plugin.json`. The middle number rises for something new you can use,
 the last one for a fix or a change nobody sees.
 
+## [0.45.8] - 2026-12-29
+
+### Changed
+
+- The picture of the page of a project, in the README, shows the dark look.
+
+## [0.45.7] - 2026-12-29
+
+### Changed
+
+- **A README you read in a few minutes.** It says what Zordon is, how to install it, what you see, what the plugin does and what
+  happens to your data. Every detail is in a guide of its own, `GUIDE.md`.
+- **Two more pictures**, the page of a project and the goals, beside the one of Today.
+
+### Removed
+
+- From the guide, two notes for whoever updated from a version before the first public one.
+
+## [0.45.6] - 2026-12-29
+
+### Changed
+
+- **The README says from its first lines that Zordon is a page and a plugin for Claude Code**, what each one does, and that
+  one command installs both.
+
 ## [0.45.5] - 2026-12-29
 
 The first public version. The numbers before it are those of the weeks in which Zordon was built and used in private.
