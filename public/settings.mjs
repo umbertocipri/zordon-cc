@@ -3,8 +3,8 @@
 // funziona". The guide of the first start asks the same things, with the same fields (see guide.mjs).
 
 import { shared, ui } from './shared.mjs';
-import { el, icon, fitHeight } from './dom.mjs';
-import { LANGUAGE_NAMES, t, ago, capitalize } from './words.mjs';
+import { el, icon, fitHeight, expanded } from './dom.mjs';
+import { LANGUAGE_NAMES, t, words, ago, capitalize } from './words.mjs';
 import { state, onMac, projectOf, readRoute } from './data.mjs';
 import { ServerOff, post, notify, safely, copyText } from './requests.mjs';
 import { composing, enterSaves } from './drafts.mjs';
@@ -16,7 +16,7 @@ import { turnOff } from './power.mjs';
 import { drawOff } from './screens.mjs';
 import { choose, choosing } from './panel.mjs';
 import { light } from './bars.mjs';
-import { fact, link, heading, shortList, erase } from './fields.mjs';
+import { fact, link, heading, shortList, erase, toggle } from './fields.mjs';
 import { bringPanel } from './entry.mjs';
 import { prose, uncommented } from './prose.mjs';
 
@@ -188,7 +188,43 @@ export function unreadFolders() {
 export const talks = (count) => (count ? t('project.conversations', { count }) : t('set.noConversations'));
 
 // Why a project got less than Zordon gives (see prepare in server.mjs): it stays with the project, where one looks for it.
-export const lacks = (p) => p?.lacks && el('p', { class: 'told', role: 'status' }, light('waiting'), el('span', {}, p.lacks));
+export const lacks = (p) => [p?.parts && partsQuestion(p), p?.lacks && el('p', { class: 'told', role: 'status' }, light('waiting'), el('span', {}, p.lacks))];
+
+// Of a folder with repositories inside only the person knows whether they are one project (see repositoriesIn in server.mjs). The
+// answer takes the question away; a no can be changed in the settings of the project (see saidApart).
+const PARTS_NAMED = 4;
+// A sentence with the names of the repositories: `say` gives it from their list. Of many it names a few, and how many more there are opens
+// the names of those, which go under it. Gives [the sentence, those names or false].
+function sentenceOf(id, parts, say) {
+  if (parts.length <= PARTS_NAMED) return [say(words.list(parts)), false];
+  const others = parts.slice(PARTS_NAMED - 1), more = t('parts.more', { count: others.length }), key = 'parts-more-' + id, open = expanded.has(key);
+  const text = say(words.list([...parts.slice(0, PARTS_NAMED - 1), more])), at = text.lastIndexOf(more); // the last: a folder can have that very name
+  return [[text.slice(0, at), el('button', { class: 'link among', id: key, 'aria-expanded': String(open), onclick: toggle(key) }, more), text.slice(at + more.length)], open && words.list(others)];
+}
+let answering = null; // the project whose answer is on its way
+const ANSWER = 'the answer'; // what the panel asks when a no is to be changed (see `here`): with its space it is the id of no area
+function partsQuestion({ id, name, parts }) {
+  const how = { 1: 'one', 2: 'two' }[parts.length] ?? 'many', [ask, others] = sentenceOf(id, parts, (names) => t('parts.ask', { how, names }));
+  const answer = (one) => safely(async () => {
+    if (answering) return;
+    answering = id;
+    draw();
+    let ready;
+    try {
+      ({ ready } = await post('/api/project', { id, one, parts }));
+      if (here.of === id && here.asking === ANSWER) here.asking = null;
+    } finally { answering = null; await load(); } // refused, the question can be another
+    if (ready) notify(t('notice.oneProject', { project: name }));
+  });
+  const button = (one, text) => el('button', { class: 'choose', id: `parts-${one ? 'one' : 'many'}-${id}`, disabled: answering === id, onclick: answer(one) }, text);
+  return el('div', { class: 'told parts', role: 'group', 'aria-labelledby': 'parts-' + id }, light('waiting'), el('div', {}, el('b', { id: 'parts-' + id }, ask), others && el('small', { class: 'others' }, others),
+    el('small', {}, t('parts.why', { how, names: words.list(parts) })), el('p', { class: 'commands' }, button(true, t('parts.yes')), button(false, t('parts.no', { how })))));
+}
+// After a no the settings of the project say so, where the question was, and ask it again when the person wants to change it.
+function saidApart({ id, apart: { said } }, ask) {
+  const [text, others] = sentenceOf(id, said, (names) => t('parts.apart', { how: said.length === 1 ? 'one' : 'more', names }));
+  return el('p', {}, el('small', {}, text, others && el('span', { class: 'others' }, others), ' ', link('parts-again', t('parts.again'), () => ask(ANSWER, 'parts-one-' + id))));
+}
 
 // Followed, its settings take the place of the folder in the panel, unless the person has gone to another page. The
 // language shown goes with the first project, when none was chosen: its next brief already speaks it.
@@ -311,7 +347,7 @@ function first() {
 
 // ---------- the panel of a project ----------
 
-let here = { of: null, asking: null }; // what the panel is asking about: 'leave', or the id of an area
+let here = { of: null, asking: null }; // what the panel is asking about: 'leave', ANSWER, or the id of an area
 const part = (id, label, ...inside) => el('div', { class: 'part' }, el('label', { for: id }, label), inside);
 
 function area(p, a, of, ask) {
@@ -386,6 +422,7 @@ function projectPanel(id) {
     where: p.path,
     body: [
       lacks(p),
+      p.apart && (here.asking === ANSWER ? partsQuestion({ ...p, parts: p.apart.parts }) : saidApart(p, ask)),
       part('project-name', t('settings.nameLabel'), savingField({ id: 'project-name', of, value: p.name, save: (text, e) => save({ name: text }, e) })),
       // Where the manifest of the project says it, the page only shows it: Claude and the checks go by that file too.
       (p.plansFrom || p.placesFrom.bug || p.placesFrom.proposal) && el('div', { class: 'part' }, p.plansFrom && told('project-plans-said', 'project.plans', [{ file: p.plans }]),

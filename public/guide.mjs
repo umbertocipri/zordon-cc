@@ -122,7 +122,7 @@ function whichProjects() {
 }
 
 // A request for each: one that is refused says why, under its row or under the field, and one that got less than the others
-// says so under its row: the guide stays there to let it be read, with the others followed.
+// says so under its row, as one with a question of its own: the guide stays there to let it be read, with the others followed.
 async function followPicked() {
   if (sending) return;
   if (path) {
@@ -155,7 +155,7 @@ async function followPicked() {
     if (inField?.id) picks.unshift(inField); // on top of the list, where what is said of it is seen
   } catch (e) { stopped = true; notify(e.message); }
   sending = false;
-  const toRead = todo.some((r) => r.id !== null && projectOf(r.id)?.lacks);
+  const toRead = todo.some((r) => r.id !== null && (projectOf(r.id)?.lacks || projectOf(r.id)?.parts));
   if (!stopped && !toRead && !todo.some((r) => r.refused)) return goTo(2);
   draw();
   if (toRead) $('#guide .told')?.scrollIntoView({ block: 'center' });

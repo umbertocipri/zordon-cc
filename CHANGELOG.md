@@ -4,6 +4,54 @@ What changes in Zordon, newest first. One number covers the whole app, the serve
 plugin, and it lives in `plugin/.claude-plugin/plugin.json`. The middle number rises for something new you can use,
 the last one for a fix or a change nobody sees.
 
+## [0.48.0] - 2026-12-29
+
+### Added
+
+- When a folder has more than four repositories inside, the question whether they are one project names three and says how many
+  more there are: press that number to see the others before you answer. The row that tells a no does the same.
+
+## [0.47.0] - 2026-12-29
+
+### Added
+
+- **A no can be changed.** When you said that the repositories inside a folder are different projects, the settings of that project
+  say so, and "Change your answer" asks again. Before, the only way was to stop following the folder and add it again.
+
+## [0.46.2] - 2026-12-29
+
+### Fixed
+
+- In a project made of several repositories, the closing skill says how a batch is closed when its code is in a repository inside
+  the folder: first the commit of the code there, then the one of the plan in the folder. Git refused the single commit it asked
+  for.
+
+## [0.46.1] - 2026-12-29
+
+### Fixed
+
+- Saying that the repositories inside a folder are one project never writes in one of them. Where one has the name of a place
+  Zordon would use, as `docs`, it stops, says which, and `/zordon-cc:adopt` chooses another place with you.
+- The answer holds for the question you saw. If a repository came inside meanwhile, or the folder is gone, Zordon says so and
+  asks again, and it says that the project is ready only when it is.
+- The repositories of a project are counted also where the folder outside ignores them. In a project you never said is made of
+  several, a repository inside is one file to save, as before 0.46.0.
+
+## [0.46.0] - 2026-12-29
+
+### Added
+
+- **A project made of several repositories is one project, if you say so.** When you follow a folder with repositories inside, as
+  an app with its site and its server, Zordon asks whether they are one project. With a yes it prepares the folder whole, with
+  plans and reviews in common, and writes nothing in the repositories inside. Before, it took them for different projects by
+  itself, and gave the folder only the files for bugs and proposals. A folder you already follow gets the question too.
+- `/zordon-cc:adopt` asks the same thing, where it stopped.
+
+### Changed
+
+- The files to save and the commits to push of the repositories inside a project are counted with its own. Before, each of those
+  repositories was one file to save, whatever was in it.
+
 ## [0.45.9] - 2026-12-29
 
 ### Changed

@@ -248,8 +248,8 @@ test('adopt runs when asked, also without a manifest, and keeps what the project
   assert.match(prose, /It is the one skill of the method that works in a project without `\.claude\/method\.json`: creating it is its purpose\./);
   // Where the method cannot come in, who only wanted to choose how Claude works still has a road.
   assert.match(prose, /\*\*Another plan system stays out\.\*\* .+? propose to write those choices in the project's `CLAUDE\.md` instead/);
-  // The same rule as the server's (see holdsOthers in server.mjs), or the page would send here who is then stopped.
-  assert.match(prose, /\*\*A folder that holds other projects stays out too\.\*\* When this is the person's home folder, or is not a repository itself and folders inside it are, .+? propose to choose in each project\. Any other repository with others inside, as with a submodule, is one project: go on\./);
+  // The same rule as the server's (see ownWay in server.mjs), or the page would send here who is then stopped.
+  assert.match(prose, /\*\*A folder that holds other projects stays out too\.\*\* A manifest in the person's home folder would hold for every project: stop, .+? ask the person which\. When they are projects of their own, stop .+? When they are one, run `git init` here, .+? Any other repository with others inside, as with a submodule, is one project: go on\./);
   assert.match(prose, /\*\*Conflicts are shown, never settled alone\.\*\*/);
   assert.match(prose, /The project's choices stay/);
   assert.match(prose, /nothing is replaced in silence/);

@@ -4777,15 +4777,34 @@ async function writeTies(ties, { config, state }) {
 // new files take git a sixth of a second and two megabytes; when the list is longer than STATUS_BYTES, the count is the
 // one of the lines git gives by itself, which is lower and never higher.
 const STATUS_BYTES = 16 * 1024 * 1024;
-async function gitHealth(project) {
-  const git = async (...args) => (await run('git', ['--no-optional-locks', '-C', project.path, ...args], { maxBuffer: STATUS_BYTES })).stdout.trim();
-  const changed = async (...how) => (await git('status', '--porcelain', ...how)).split('\n').filter(Boolean).length;
+// The lines of git for a folder, each its two letters, a space and the name, and the commits to push; null in no repository.
+async function healthOf(folder) {
+  const git = async (...args) => (await run('git', ['--no-optional-locks', '-C', folder, ...args], { maxBuffer: STATUS_BYTES })).stdout;
+  const changed = async (...how) => {
+    const files = [], said = (await git('status', '--porcelain', '-z', ...how)).split('\0').filter(Boolean);
+    // One that was renamed is followed by the name it had.
+    for (let i = 0; i < said.length; i++) { files.push(said[i]); if (/^(?:[RC]|.[RC])/.test(said[i])) i++; }
+    return files;
+  };
   try {
-    const uncommitted = await changed('--untracked-files=all').catch(() => changed());
+    const files = await changed('--untracked-files=all').catch(() => changed());
     let unpushed = null;
     try { unpushed = Number(await git('rev-list', '--count', '@{u}..HEAD')); } catch { /* no upstream */ }
-    return { uncommitted, unpushed };
+    return { files, unpushed };
   } catch { return null; }
+}
+// Of a project made of several repositories, as the person said (`one`), what is to save and to push is in each of them. They are
+// looked for in the folder and not among the lines of the outer one, which can ignore them; there each is one line, whatever is in
+// it, which counts only when nothing is to save inside: the commit the outer one has of it is then behind. A worktree has a file in
+// the place of the folder .git, and is no repository of its own.
+async function gitHealth(project) {
+  const outer = await healthOf(project.path);
+  if (!outer) return null;
+  const names = project.one ? await repositoriesInside(project.path, (at) => fsp.lstat(at).then((x) => x.isDirectory(), () => false)) : [];
+  const inside = new Map(await Promise.all(names.map(async (name) => [name, await healthOf(path.join(project.path, name))])));
+  const own = outer.files.filter((line) => { const part = inside.get(line.slice(3).replace(/\/$/, '')); return !part || (!line.startsWith('??') && !part.files.length); });
+  const all = [{ files: own, unpushed: outer.unpushed }, ...inside.values()].filter(Boolean), pushes = all.map((x) => x.unpushed).filter((n) => n !== null);
+  return { uncommitted: all.reduce((sum, x) => sum + x.files.length, 0), unpushed: pushes.length ? pushes.reduce((a, b) => a + b) : null };
 }
 
 // The batches of the project's plans that a commit closed and the plan still leaves open, by the copy each plan is read from:
@@ -6907,7 +6926,7 @@ async function buildAll(lang) {
     for (const register of Object.values(built.registers)) {
       for (const x of register.notes.length ? register.files ?? [register] : []) if (['ok', 'missing'].includes(x.state)) x.write = await writable(p, x.file);
     }
-    projects.push({ ...built, tasks: shownTasks(built.tasks), lacks: lacksOf(p, standing, lang), work: workShown(standing), written: writtenShown(await writtenIn(p, standing)) });
+    projects.push({ ...built, tasks: shownTasks(built.tasks), lacks: lacksOf(p, standing, lang), parts: partsToAsk(p, standing), apart: partsApart(p, standing), work: workShown(standing), written: writtenShown(await writtenIn(p, standing)) });
   }
   keepRegisters(found.registers);
   await savePlans(used);
@@ -7660,6 +7679,12 @@ async function editProject(b, draft) {
     if ('bugs' in fields || 'proposals' in fields) await checkRegisterFiles({ ...p, ...fields });
     Object.assign(p, fields);
     if ('plans' in fields) delete p.planPattern; // the old regex would only confuse whoever reads the file
+    if (given(b, 'one')) {
+      const one = readBoolean(b.one, 'field.one');
+      const parts = await sameQuestion(p, one, b.parts);
+      p.one = one;
+      if (parts) p.apart = one ? undefined : parts;
+    }
     return {};
   }
   const folder = await readFolder(b.path);
@@ -7671,7 +7696,7 @@ async function editProject(b, draft) {
   const returning = config.removed.find((p) => path.resolve(p.path) === folder);
   if (returning) {
     config.removed = config.removed.filter((p) => p !== returning);
-    config.projects.push({ ...returning, name: chosen || returning.name || path.basename(folder), plans: returning.plans || plans });
+    config.projects.push({ ...returning, one: undefined, apart: undefined, name: chosen || returning.name || path.basename(folder), plans: returning.plans || plans });
     return { id: returning.id };
   }
   const name = chosen || path.basename(folder) || folder;
@@ -7763,22 +7788,27 @@ CLAUDE.local.md
 `;
 
 const realHome = () => fsp.realpath(os.homedir()).catch(() => os.homedir());
-// Whether a folder, by its real path, holds other projects, so that rules put in it would hold for all of them: the home
-// folder and those above it, or one that is no git repository itself and has one directly inside. A repository with others
-// inside, as with a submodule, is one project.
-async function holdsOthers(real) {
-  if (`${await realHome()}${path.sep}`.startsWith(real.endsWith(path.sep) ? real : `${real}${path.sep}`)) return true;
-  if (await isThere(path.join(real, '.git'))) return false;
-  const inside = await fsp.readdir(real, { withFileTypes: true }).catch(() => []);
-  return (await Promise.all(inside.map((d) => d.isDirectory() && isThere(path.join(real, d.name, '.git'))))).some(Boolean);
+// Whether a folder, by its real path, is the home folder or one above it: rules put there would hold for every project.
+const holdsHome = async (real) => `${await realHome()}${path.sep}`.startsWith(real.endsWith(path.sep) ? real : `${real}${path.sep}`);
+// The names of the repositories directly inside a folder, by its real path, that is none itself. They can be the parts of one
+// project, as an app with its site and its server, or projects of their own: the two look the same, so the person is asked (see
+// partsToAsk). A repository with others inside, as with a submodule, is one project: it has none here.
+const repositoriesIn = async (real) => (await isThere(path.join(real, '.git')) ? [] : repositoriesInside(real));
+async function repositoriesInside(folder, isOne = isThere) {
+  const inside = await fsp.readdir(folder, { withFileTypes: true }).catch(() => []);
+  const names = await Promise.all(inside.map(async (d) => d.isDirectory() && await isOne(path.join(folder, d.name, '.git')) && d.name));
+  return names.filter(Boolean).sort();
 }
 // Why a folder, by its real path, gets its registers alone, as the sentence for the person and its values; null when Zordon prepares the whole project. The
 // folders above count too, up to the home folder: Claude Code and the plugin read their instructions from there as well.
-// One that holds other projects is never prepared (see holdsOthers).
+// The home folder is never prepared; one with repositories inside, given as `parts`, only once the person says that they are one
+// project (see projectSaved).
 async function ownWay(real) {
   const home = await realHome();
   if (await isThere(path.join(real, RULE))) return null;
-  if (await holdsOthers(real)) return ['files.holdsOthers'];
+  if (await holdsHome(real)) return ['files.holdsOthers'];
+  const parts = await repositoriesIn(real);
+  if (parts.length) return ['files.holdsOthers', { parts }];
   for (let d = real; d !== home && d !== path.dirname(d); d = path.dirname(d)) {
     for (const name of OWN_WAY) if (await isThere(path.join(d, name))) return ['files.ownWay', { file: d === real ? name : path.join(d, name) }];
   }
@@ -7806,30 +7836,33 @@ async function makeFile(folder, name, text) {
   return fsp.realpath(file);
 }
 
+// What a project with no way of its own gets besides its registers: [name, its text].
+function wholeProject(p, lang, parts) {
+  const area = { id: /^[a-z][a-z0-9-]{0,39}$/.test(p.id) ? p.id : 'project', name: [...p.name].slice(0, 100).join(''), app: true };
+  const manifest = { method: 1, plans: [PLANS], reviews: { folder: REVIEWS, from: 'R-1' }, areas: [area] };
+  return [
+    [RULE, async () => await model('zordon.md') + (parts.length ? partsRule(parts) : '')],
+    ['.claude/rules/plans.md', async () => (await model('plans.md')).replace('"plans/*.md"', JSON.stringify(PLANS))],
+    ['.claude/method.json', () => JSON.stringify(manifest, null, 2) + '\n'],
+    ['CLAUDE.md', () => lang.t('files.claude', { name: p.name }) + '\n'],
+    ['AGENTS.md', () => model('reviewer.md')],
+    ['CHANGELOG.md', () => lang.t('files.changelog') + '\n'],
+    ['docs/glossary.md', () => lang.t('files.glossary') + '\n'],
+    [`${REVIEWS}/.gitkeep`, () => ''],
+    ['.gitignore', () => IGNORED],
+  ];
+}
+
 // Gives a project what it lacks to be kept as Zordon's own is, when the person starts to follow it: its registers always,
 // and the rest where it has no way of its own (see ownWay). It commits nothing, and the page says so before the click. The rule comes first of the rest: with it there, whatever was left out by an error is
 // made the next time the project is added. Returns why it has less than this, as sentences for the person and their values: the
-// project is followed all the same.
-async function prepare(p, lang) {
+// project is followed all the same. `parts`: the repositories inside it, when the person said that they are one project (see
+// makeOne): its rule then says where each thing is committed.
+async function prepare(p, lang, parts = []) {
   const own = await ownWay(await fsp.realpath(p.path)), failed = [], lacks = own ? [own] : [];
-  const area = { id: /^[a-z][a-z0-9-]{0,39}$/.test(p.id) ? p.id : 'project', name: [...p.name].slice(0, 100).join(''), app: true };
-  const manifest = { method: 1, plans: [PLANS], reviews: { folder: REVIEWS, from: 'R-1' }, areas: [area] };
   // Where a manifest already there says; none while it cannot be used, and each is made with its first entry once it can.
   const places = await placesUnread(p) ? {} : await registerFilesOf(p);
-  const files = [
-    ...Object.entries(places).flatMap(([kind, all]) => all.map((x) => [x.file, () => newRegister(lang, kind)])),
-    ...(own ? [] : [
-      [RULE, () => model('zordon.md')],
-      ['.claude/rules/plans.md', async () => (await model('plans.md')).replace('"plans/*.md"', JSON.stringify(PLANS))],
-      ['.claude/method.json', () => JSON.stringify(manifest, null, 2) + '\n'],
-      ['CLAUDE.md', () => lang.t('files.claude', { name: p.name }) + '\n'],
-      ['AGENTS.md', () => model('reviewer.md')],
-      ['CHANGELOG.md', () => lang.t('files.changelog') + '\n'],
-      ['docs/glossary.md', () => lang.t('files.glossary') + '\n'],
-      [`${REVIEWS}/.gitkeep`, () => ''],
-      ['.gitignore', () => IGNORED],
-    ]),
-  ];
+  const files = [...Object.entries(places).flatMap(([kind, all]) => all.map((x) => [x.file, () => newRegister(lang, kind)])), ...(own ? [] : wholeProject(p, lang, parts))];
   await inFiles(async () => {
     for (const [name, text] of files) {
       try {
@@ -7847,11 +7880,50 @@ async function prepare(p, lang) {
 }
 // The same for the page, null when it lacks nothing. A project added with its registers alone is told why, by what is true now
 // and not that day (see methodStanding): its rules can be gone, other projects can come inside it or leave, and with a manifest
-// there or above it, as after /zordon-cc:adopt, there is nothing left to say.
+// there or above it, as after /zordon-cc:adopt, there is nothing left to say. Of the repositories inside it the person is asked
+// instead, and once they answered there is nothing to explain.
 function lacksOf(p, { own }, lang) {
-  const why = (x) => (['files.ownWay', 'files.holdsOthers'].includes(x[0]) ? own : x);
+  const why = (x) => (['files.ownWay', 'files.holdsOthers'].includes(x[0]) ? !own?.[1]?.parts && own : x);
   return (p.lacks ?? []).map(why).filter(Boolean).map((x) => lang.t(...x)).join(' ') || null;
 }
+// The repositories inside a project that the page asks about, null for none: whether they are one project. The answer is `one`, and
+// a no stays until the person changes it, in the project's settings, or stops following the folder.
+const partsToAsk = (p, { own }) => (p.one !== false && own?.[1]?.parts) || null;
+// After a no, what the settings say of it: the repositories the person said it of (`apart` in config.json), and those there now, which the
+// question is about once asked again: one can have come inside since, and the person never said a word of it. A no from before
+// 0.47.0 kept no names. Null when there is no such answer, or nothing left to ask.
+const partsApart = (p, { own }) => (p.one === false && own?.[1]?.parts ? { said: p.apart ?? own[1].parts, parts: own[1].parts } : null);
+// An answer is to the question the person saw, `parts`: the page can have been open since before a repository came inside or left.
+// The same answer given again once there is no question left is the second of two. Gives the repositories answered about, none for that one.
+async function sameQuestion(p, one, parts) {
+  const { real, own } = await methodStanding(p), now = own?.[1]?.parts;
+  if (!real) refuse('refusal.noFolder');
+  if (!now && p.one === one) return;
+  if (!now || JSON.stringify(now) !== JSON.stringify(parts)) refuse('refusal.partsChanged', {}, 409);
+  return now;
+}
+// What the rule of a project made of several repositories says besides: without it the files of this folder would be looked for
+// in the parts, or the parts added here as if they were its files.
+const partsRule = (parts) => `- **The code is in repositories of its own**, inside this folder: ${parts.map((name) => `\`${name}/\``).join(', ')}. A change to the code is
+  committed in the one it is in, by that one's rules; plans, reviews, bugs, proposals and the other files of this folder are
+  committed here. The commit that closes a batch is the one made here, with the plan.
+- Files are added here by their names, never with \`git add -A\` or \`git add .\`: git would take those repositories in.
+`;
+// The person said that the repositories inside a folder are one project: the folder becomes a repository too, and from then on it
+// is one with others inside, as any other (see repositoriesIn). Not makeRepository: a folder above it can be a repository, as a
+// home folder kept in git, and this one is to be its own. Its parts are left out of no list: Claude's search skips what git
+// ignores, and would find nothing of the code. A part with the name of a place Zordon writes in would get those files: then
+// nothing is made, and the person chooses another place with Claude. Gives the parts, or none when there is nothing to do, as for the
+// second of two answers given together: one at a time, or git would refuse one of them.
+const makeOne = (p, lang) => inFiles(async () => {
+  const { real, own } = await methodStanding(p), parts = own?.[1]?.parts;
+  if (!parts) return [];
+  for (const top of new Set(wholeProject(p, lang, parts).map(([name]) => name.split('/')[0]))) {
+    if (await isThere(path.join(real, top, '.git'))) refuse('refusal.partInTheWay', { part: top }, 409);
+  }
+  await gitIn(p.path, ['init', '--quiet']).catch(() => refuse('refusal.oneNoGit', {}, 500));
+  return parts;
+});
 
 // A folder in no git repository, nor inside one, becomes one, with nothing committed: without it plans and versions have no
 // history. Any other answer of git (missing, a repository it does not trust) changes nothing. Whether it is in one now.
@@ -9400,14 +9472,23 @@ const editIn = (apply) => (b, lang) => edit((x, draft) => apply(x, draft, lang))
 // A project followed, new or back after it was left, gets the files it lacks once it is saved: one the disk refuses to save
 // leaves nothing in its folder. What it could not get stays with it, for the page to say as long as it is so (see prepare).
 const saveProject = edit(editProject);
-const saveLacks = edit(({ id, lacks }, draft) => {
+const saveLacks = edit(({ id, lacks, plans }, draft) => {
   const p = draft.config.projects.find((x) => x.id === id);
-  if (p) p.lacks = lacks.length ? lacks : undefined;
+  if (p) Object.assign(p, { lacks: lacks.length ? lacks : undefined, plans: p.plans || plans });
 });
+// The same for one whose repositories inside the person says are one project (see makeOne): `ready` tells the page whether the
+// method is in use there. Where the folder could not be made one the question stays, and the answer too: the person can get there
+// with Claude, and what is to save inside is then counted.
 async function projectSaved(b, lang) {
-  const saved = await saveProject(b);
-  const added = given(saved, 'id') && config.projects.find((p) => p.id === saved.id);
-  if (added) await saveLacks({ id: added.id, lacks: await prepare(added, lang) });
+  const saved = await saveProject(b), projectAt = (id) => config.projects.find((p) => p.id === id);
+  const one = b.one === true && projectAt(b.id);
+  if (one) {
+    const parts = await makeOne(one, lang);
+    if (parts.length) await saveLacks({ id: one.id, plans: await ownWay(await fsp.realpath(one.path)) ? '' : PLANS, lacks: await prepare(one, lang, parts) });
+    return { ...saved, ready: (await methodStanding(one)).situation === 'method' };
+  }
+  const added = given(saved, 'id') && projectAt(saved.id);
+  if (added) await saveLacks({ id: added.id, plans: '', lacks: await prepare(added, lang) });
   return saved;
 }
 // Each action with the fields it knows. A field it does not know is refused before anything is done: a page left open
@@ -9430,7 +9511,7 @@ const ACTIONS = new Map([
   ['/api/work', [editWork, ['project', 'option', 'level']]],
   ['/api/undo-write', [edit((b, draft) => undoWrite(b.id, draft)), ['id']]],
   ['/api/commit', [commitWritten, ['project', 'group', 'message']]],
-  ['/api/project', [projectSaved, ['id', 'path', 'name', 'plans', 'bugs', 'proposals', 'goals', 'remove']]],
+  ['/api/project', [projectSaved, ['id', 'path', 'name', 'plans', 'bugs', 'proposals', 'goals', 'one', 'parts', 'remove']]],
   // Not a change: the folder comes back to the page, which asks to follow it as one written by hand.
   ['/api/choose-folder', [chooseFolder, []]],
   ['/api/area', [edit(editArea), ['project', 'id', 'name', 'keywords', 'delete']]],

@@ -166,6 +166,12 @@ never goes into a file there.
   the `<paths>`, and `--only` leaves out what others have put in git's index. A new file is added first with
   `git add -- <path>`. Never a file of another conversation, never a file the work did not touch, even when it shows as
   changed.
+- **In a project made of several repositories**, with the code in repositories inside this folder, git refuses one commit for
+  both, so there are two or more. First the code, in each of those repositories the batch changed, with its version and its
+  changelog: `git -C <repository> commit --only -F - -- <paths>`, the paths from that repository's folder, a new file added
+  first with `git -C <repository> add -- <path>`, the message by that repository's rules and without the `Batch:` line. Then,
+  here, the commit of this section, with the plan and the other files of this folder. When one of the first is refused, stop
+  before the last: it would say the batch closed with its code not saved.
 - **A proposal that is built** leaves the project's proposals in the very commit that builds it, whether that closes a
   batch or not: taking its entry out is Claude's work, not the person's.
 - **A change by Zordon**, made when the person clicks on its page (`done_when`, a status or a `waiting_for` in a plan's

@@ -1,6 +1,6 @@
 {
   "name": "zordon-cc",
-  "version": "0.45.9",
+  "version": "0.48.0",
   "description": "See where all your Claude Code projects stand, what is waiting for you, and how to pick each one up again. A page on your own computer, turned on when a conversation starts, and a method for Claude: common rules, handoff cards, plans and reviews. It calls no model.",
   "author": { "name": "umbertocipri" },
   "repository": "https://github.com/umbertocipri/zordon-cc",

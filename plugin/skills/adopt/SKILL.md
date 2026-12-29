@@ -48,9 +48,14 @@ Before asking anything, read:
 header cannot share their files. Stop, tell the person why, and adopt nothing. When they asked only for how Claude works
 here, propose to write those choices in the project's `CLAUDE.md` instead: the starting ones give way to it.
 
-**A folder that holds other projects stays out too.** When this is the person's home folder, or is not a repository itself and
-folders inside it are, each with its `.git`, a manifest here would hold for all of them. Stop, tell the person, and propose to
-choose in each project. Any other repository with others inside, as with a submodule, is one project: go on.
+**A folder that holds other projects stays out too.** A manifest in the person's home folder would hold for every project: stop,
+tell the person, and propose to choose in each. A folder that is not a repository itself, with folders inside that are, each with
+its `.git`, can be one project made of several repositories or a folder of projects: ask the person which. When they are
+projects of their own, stop and propose to choose in each. When they are one, run `git init` here, leave those folders out of no
+`.gitignore`, since Claude's search skips what git ignores, and go on: no plan, review or list is kept inside one of them, so
+where one is called `docs` the plans go elsewhere, and the block of section 5 also says that the code is committed in its own
+repositories, the plans here, and that nothing is added here with `git add -A`. Any other repository with others inside, as with
+a submodule, is one project: go on.
 
 **Conflicts are shown, never settled alone.** For each rule of the project that says otherwise than the method (another
 form of commit message, statuses kept in a table, another review folder), show the two side by side and let the person

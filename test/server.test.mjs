@@ -15317,7 +15317,7 @@ test('a prepared project has the method in use from its first conversation: the 
 
 // Why a project got less than Zordon gives, as the page says it.
 const lacksOf = async (l, id) => projectOf(await get(l), id).lacks;
-test('a project with rules of its own, the home folder and a folder that holds other projects get the two registers alone, and the project says why for as long as it is so', async () => {
+test('a project with rules of its own and the home folder get the two registers alone, and the project says why for as long as it is so; of a folder with repositories inside the page asks instead', async () => {
   const l = await lab({ projects: [] }), base = path.join(l.home, 'work');
   fs.mkdirSync(base, { recursive: true });
   let server = await start(l);
@@ -15347,7 +15347,8 @@ test('a project with rules of its own, the home folder and a folder that holds o
     assert.equal(await added(part), own(fs.realpathSync(path.join(base, 'own-0')) + path.sep + 'CLAUDE.md'));
     const many = path.join(base, 'many');
     fs.mkdirSync(path.join(many, 'one', '.git'), { recursive: true });
-    assert.equal(await added(many), others);
+    assert.equal(await added(many), null);
+    assert.deepEqual(projectOf(await get(l), 'many').parts, ['one']);
     assert.deepEqual(filesIn(many), REGISTERS);
     assert.equal(await added(l.home), others);
     assert.equal(fs.existsSync(path.join(l.home, '.claude', 'rules')), false);
@@ -15364,7 +15365,7 @@ test('a project with rules of its own, the home folder and a folder that holds o
     assert.equal(await lacksOf(l, 'own-0'), own('CLAUDE.md'));
     fs.mkdirSync(path.join(base, 'own-0', '.claude'));
     fs.writeFileSync(path.join(base, 'own-0', '.claude', 'method.json'), '{}\n');
-    assert.deepEqual([await lacksOf(l, 'own-0'), await lacksOf(l, 'many')], [null, others]);
+    assert.deepEqual([await lacksOf(l, 'own-0'), await lacksOf(l, 'many'), projectOf(await get(l), 'many').parts], [null, null, ['one']]);
     assert.equal(server.errors(), '');
   } finally { await stop(server); }
 });
@@ -15392,7 +15393,218 @@ test('a repository with another inside, as a submodule, is one project: it is pr
   } finally { await stop(server); }
 });
 
-test('whether a folder holds other projects, and whether the method is there or above it, is looked at again at each reading, and why a project got less never contradicts its choices', async () => {
+// A folder that is no repository, with an app made of two inside, each with a commit, and a copy of the first to push to.
+function appInTwo(l, parts = ['server', 'site']) {
+  const base = path.dirname(l.app), folder = path.join(base, 'shop'), last = path.join(folder, parts.at(-1));
+  const git = (...args) => { const r = gitIn(...args); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  const commit = (part, message) => git(path.join(folder, part), '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-a', '-m', message);
+  fs.mkdirSync(folder);
+  for (const part of parts) {
+    git(base, 'init', '--quiet', path.join(folder, part));
+    fs.writeFileSync(path.join(folder, part, 'code.js'), 'one\n');
+    git(path.join(folder, part), 'add', '.');
+    commit(part, 'first');
+  }
+  git(base, 'clone', '--quiet', '--bare', last, path.join(base, 'remote.git'));
+  git(last, 'remote', 'add', 'origin', path.join(base, 'remote.git'));
+  git(last, 'fetch', '--quiet');
+  git(last, 'branch', '--quiet', '-u', `origin/${git(last, 'branch', '--show-current').trim()}`);
+  return { folder, parts, git, commit, inParts: () => parts.map((part) => [fs.readdirSync(path.join(folder, part)).sort(), git(path.join(folder, part), 'status', '--porcelain')]) };
+}
+const PARTS_UNTOUCHED = [[['.git', 'code.js'], ''], [['.git', 'code.js'], '']];
+const ownFiles = (folder, parts) => filesIn(folder).filter((f) => !parts.some((part) => f.startsWith(`${part}/`)));
+
+test('a folder with two repositories inside: Zordon asks whether they are one project; with a yes it prepares it whole, the method holds from inside the parts too, and nothing is written in them (B158)', async () => {
+  const l = await lab({ projects: [] }), { folder, parts, git, inParts } = appInTwo(l), text = (name) => fs.readFileSync(path.join(folder, name), 'utf8');
+  // A folder above that is a repository, as a home folder kept in git, does not take its place.
+  git(path.dirname(folder), 'init', '--quiet');
+  const server = await start(l), shown = async () => { const { parts, lacks, plans, work } = projectOf(await get(l), 'shop'); return [parts, lacks, plans, work?.state ?? null]; };
+  try {
+    await post(l, '/api/project', { path: folder });
+    assert.deepEqual([await shown(), ownFiles(folder, parts)], [[parts, null, '', null], REGISTERS]);
+    await Promise.all([1, 2, 3].map(() => post(l, '/api/project', { id: 'shop', one: true, parts }))); // from the page open three times
+    assert.deepEqual(await shown(), [null, null, 'docs/plan-*.md', 'ok']);
+    assert.deepEqual(ownFiles(folder, parts), PREPARED);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(l.app, 'config.json'), 'utf8')).projects[0].plans, 'docs/plan-*.md');
+    assert.equal(git(folder, 'rev-parse', '--show-toplevel').trim(), fs.realpathSync(folder));
+    assert.deepEqual(inParts(), PARTS_UNTOUCHED);
+    for (const part of parts) assert.equal((await situationOf(JSON.stringify({ cwd: path.join(folder, part) }))).situation, 'method', part);
+    // Claude learns where each thing is committed, and git leaves the parts out of no list, or a search would skip them.
+    assert.match(text('.claude/rules/zordon.md'), /^- \*\*The code is in repositories of its own\*\*, inside this folder: `server\/`, `site\/`\./m);
+    for (const part of parts) assert.equal(gitIn(folder, 'check-ignore', '--quiet', part).status, 1, part);
+    // The two registers, there before the repository was, are written from the page as in any project.
+    assert.deepEqual((await post(l, '/api/entry', { project: 'shop', kind: 'bug', title: 'The menu closes' })).numbers, [1]);
+    // Said again, as from a page left open, it brings back nothing the person took away.
+    fs.rmSync(path.join(folder, 'docs', 'glossary.md'));
+    await post(l, '/api/project', { id: 'shop', one: true, parts });
+    assert.equal(fs.existsSync(path.join(folder, 'docs', 'glossary.md')), false);
+    assert.equal(server.errors(), '');
+  } finally { await stop(server); }
+});
+
+test('two repositories that the person says are two projects: nothing is made, the question does not come back, and it does for a folder followed anew; the no is told, of the repositories it was said of, and can become a yes; an answer that is none is refused', async () => {
+  const l = await lab({ projects: [] }), { folder, parts, git, inParts } = appInTwo(l);
+  let server = await start(l);
+  const shown = async () => { const { parts, lacks, work } = projectOf(await get(l), 'shop'); return [parts, lacks, work]; };
+  const apart = async () => projectOf(await get(l), 'shop').apart, configFile = path.join(l.app, 'config.json');
+  try {
+    await post(l, '/api/project', { path: folder });
+    assert.equal(await apart(), null);
+    const refused = await fetch(`http://127.0.0.1:${l.port}/api/project`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'shop', one: 'yes', parts }) });
+    assert.deepEqual([refused.status, await shown()], [400, [parts, null, null]]);
+    await post(l, '/api/project', { id: 'shop', one: false, parts });
+    assert.deepEqual([await shown(), await apart()], [[null, null, null], { said: parts, parts }]);
+    await stop(server);
+    server = await start(l);
+    assert.deepEqual([await shown(), ownFiles(folder, parts), fs.existsSync(path.join(folder, '.git')), inParts()], [[null, null, null], REGISTERS, false, PARTS_UNTOUCHED]);
+    await post(l, '/api/project', { id: 'shop', remove: true });
+    await post(l, '/api/project', { path: folder });
+    assert.deepEqual([await shown(), await apart()], [[parts, null, null], null]);
+    // Another repository comes inside after the no: that one was not said of it, and the question asked again names it.
+    await post(l, '/api/project', { id: 'shop', one: false, parts });
+    git(folder, 'init', '--quiet', path.join(folder, 'other'));
+    assert.deepEqual([await shown(), await apart()], [[null, null, null], { said: parts, parts: ['other', ...parts] }]);
+    assert.deepEqual(await answerParts(l, { one: true, parts }), [409, { error: 'The folders inside this one have changed meanwhile. Look at the question again.' }]);
+    fs.rmSync(path.join(folder, 'other'), { recursive: true });
+    // A no kept before 0.47.0 has no names: it is told of the repositories there now.
+    await stop(server);
+    const config = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    delete config.projects[0].apart;
+    writeJson(configFile, config);
+    server = await start(l);
+    assert.deepEqual(await apart(), { said: parts, parts });
+    // The no becomes a yes: the project is prepared, and nothing is left of the no.
+    assert.deepEqual(await answerParts(l, { one: true, parts }), [200, { ok: true, ready: true }]);
+    assert.deepEqual([await apart(), (await shown())[0], fs.existsSync(path.join(folder, '.claude', 'method.json')), fs.existsSync(path.join(folder, '.git')), inParts()], [null, null, true, true, PARTS_UNTOUCHED]);
+    assert.equal(JSON.parse(fs.readFileSync(configFile, 'utf8')).projects[0].apart, undefined);
+    await post(l, '/api/project', { id: 'shop', remove: true });
+    for (const made of fs.readdirSync(folder)) if (!parts.includes(made)) fs.rmSync(path.join(folder, made), { recursive: true });
+    await post(l, '/api/project', { path: folder });
+    // Together with leaving the project, a yes has nothing left to prepare.
+    await post(l, '/api/project', { id: 'shop', one: true, parts, remove: true });
+    assert.equal(fs.existsSync(path.join(folder, '.git')), false);
+    assert.equal(server.errors(), '');
+  } finally { await stop(server); }
+});
+
+test('two repositories that are one project, in a folder with rules of its own: it becomes a repository and says how to take the method, which then comes in', async () => {
+  const l = await lab({ projects: [] }), { folder, parts } = appInTwo(l);
+  fs.writeFileSync(path.join(folder, 'CLAUDE.md'), 'mine\n');
+  const server = await start(l);
+  try {
+    await post(l, '/api/project', { path: folder });
+    assert.deepEqual(await post(l, '/api/project', { id: 'shop', one: true, parts }), { ok: true, ready: false });
+    const { parts: asked, lacks, plans } = projectOf(await get(l), 'shop');
+    assert.deepEqual([asked, lacks?.split(',')[0], plans, ownFiles(folder, parts)], [null, 'It already has rules of its own (CLAUDE.md)', '', [...REGISTERS, 'CLAUDE.md'].sort()]);
+    assert.ok(fs.existsSync(path.join(folder, '.git')));
+    assert.equal(server.errors(), '');
+  } finally { await stop(server); }
+});
+
+test('where git does not answer, two repositories cannot become one project: the page says why, nothing is made, and the question stays', { skip: process.platform === 'win32' && 'the stand-in for git is a shell script' }, async () => {
+  const l = await lab({ projects: [] }), { folder, parts } = appInTwo(l), bin = path.join(path.dirname(l.app), 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(path.join(bin, 'git'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const server = await start(l, { PATH: `${bin}${path.delimiter}${process.env.PATH}` });
+  try {
+    await post(l, '/api/project', { path: folder });
+    const r = await fetch(`http://127.0.0.1:${l.port}/api/project`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'shop', one: true, parts }) });
+    assert.deepEqual([r.status, (await r.json()).error], [500, 'I could not prepare this folder. Check that git is installed and that the folder can be changed, then try again.']);
+    assert.deepEqual([projectOf(await get(l), 'shop').parts, ownFiles(folder, parts)], [parts, REGISTERS]);
+  } finally { await stop(server); }
+});
+
+test('what is to save and to push in the repositories inside a project is counted with its own, and a worktree or a renamed file is one as before (B158)', async () => {
+  const l = await lab({ projects: [] }), { folder, parts, git, commit } = appInTwo(l), server = await start(l);
+  const counted = async () => projectOf(await get(l), 'shop').git;
+  try {
+    await post(l, '/api/project', { path: folder });
+    await post(l, '/api/project', { id: 'shop', one: true, parts });
+    const own = ownFiles(folder, parts).length;
+    assert.deepEqual(await counted(), { uncommitted: own, unpushed: 0 });
+    for (const name of ['code.js', 'new.js', 'deep/a file.js']) { fs.mkdirSync(path.dirname(path.join(folder, 'server', name)), { recursive: true }); fs.writeFileSync(path.join(folder, 'server', name), 'two\n'); }
+    fs.writeFileSync(path.join(folder, 'site', 'code.js'), 'two\n');
+    commit('site', 'second');
+    assert.deepEqual(await counted(), { uncommitted: own + 3, unpushed: 1 });
+    git(path.join(folder, 'site'), 'mv', 'code.js', 'renamed.js');
+    git(path.join(folder, 'site'), 'worktree', 'add', '--quiet', 'other', '-b', 'other');
+    assert.deepEqual(await counted(), { uncommitted: own + 5, unpushed: 1 });
+    assert.equal(server.errors(), '');
+  } finally { await stop(server); }
+});
+
+// The answer of the page's button, whole: its status and what it says.
+const answerParts = async (l, body) => {
+  const r = await fetch(`http://127.0.0.1:${l.port}/api/project`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'shop', ...body }) });
+  return [r.status, await r.json()];
+};
+
+test('a yes writes nothing in a repository inside that has the name of a place Zordon would write in: it says which and how to choose another, and the question stays (R-89 A1)', async () => {
+  for (const taken of ['docs', 'tasks']) {
+    const l = await lab({ projects: [] }), { folder, parts, inParts } = appInTwo(l, ['api', taken]), server = await start(l);
+    try {
+      await post(l, '/api/project', { path: folder });
+      const [status, { error }] = await answerParts(l, { one: true, parts });
+      assert.deepEqual([status, error], [409, `“${taken}” is a repository, and Zordon's files would end up inside it. To choose another place, type /zordon-cc:adopt to Claude in this folder.`]);
+      assert.deepEqual([inParts(), ownFiles(folder, parts), fs.existsSync(path.join(folder, '.git')), projectOf(await get(l), 'shop').parts], [PARTS_UNTOUCHED, REGISTERS, false, parts], taken);
+      assert.equal(server.errors(), '');
+    } finally { await stop(server); }
+  }
+});
+
+test('an answer is to the question the person saw: with another repository come inside, or with the folder gone, nothing is saved nor made, the page is told why, and a second yes is still one (R-89 B1, B2)', async () => {
+  const l = await lab({ projects: [] }), { folder, parts, git } = appInTwo(l), server = await start(l), other = path.join(folder, 'other'), changed = 'The folders inside this one have changed meanwhile. Look at the question again.';
+  try {
+    await post(l, '/api/project', { path: folder });
+    git(folder, 'init', '--quiet', other);
+    for (const one of [true, false]) {
+      assert.deepEqual(await answerParts(l, { one, parts }), [409, { error: changed }]);
+      assert.deepEqual([projectOf(await get(l), 'shop').parts, fs.existsSync(path.join(folder, '.git'))], [['other', ...parts], false]);
+    }
+    fs.renameSync(folder, `${folder}-moved`);
+    assert.equal((await answerParts(l, { one: true, parts: ['other', ...parts] }))[0], 400);
+    fs.mkdirSync(folder); // there again, with nothing inside: there is no such question any more
+    assert.deepEqual(await answerParts(l, { one: true, parts }), [409, { error: changed }]);
+    fs.rmdirSync(folder);
+    fs.renameSync(`${folder}-moved`, folder);
+    assert.deepEqual(await answerParts(l, { one: true, parts: ['other', ...parts] }), [200, { ok: true, ready: true }]);
+    assert.deepEqual(await answerParts(l, { one: true, parts: ['other', ...parts] }), [200, { ok: true, ready: true }]);
+    assert.equal(server.errors(), '');
+  } finally { await stop(server); }
+});
+
+test('the repositories of a project are counted also where the outer folder ignores them or has one in its commits, and one inside a project the person never said to be made of several is one file, as before (R-89 C1)', async () => {
+  const l = await lab({ projects: [] }), { folder, parts, git, commit } = appInTwo(l), server = await start(l), counted = async (id = 'shop') => projectOf(await get(l), id).git;
+  const outer = (...args) => git(folder, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', '-c', 'advice.addEmbeddedRepo=false', ...args);
+  try {
+    fs.writeFileSync(path.join(folder, '.gitignore'), 'server/\n');
+    await post(l, '/api/project', { path: folder });
+    await post(l, '/api/project', { id: 'shop', one: true, parts });
+    const own = ownFiles(folder, parts).length;
+    for (const name of ['a', 'b']) fs.writeFileSync(path.join(folder, 'server', name), 'new\n');
+    assert.deepEqual(await counted(), { uncommitted: own + 2, unpushed: 0 });
+    // Taken in by a git add: the line of its folder is the work inside it, until only the reference is left to save.
+    outer('add', '--', 'site');
+    outer('commit', '-q', '-m', 'site');
+    fs.writeFileSync(path.join(folder, 'site', 'code.js'), 'two\n');
+    fs.writeFileSync(path.join(folder, 'site', 'new.js'), 'two\n');
+    assert.equal((await counted()).uncommitted, own + 4);
+    git(path.join(folder, 'site'), 'add', '.');
+    commit('site', 'second');
+    assert.deepEqual(await counted(), { uncommitted: own + 3, unpushed: 1 });
+    // A copy of another repository, kept in a project like any other.
+    const plain = path.join(path.dirname(folder), 'plain'), copy = path.join(plain, 'copy');
+    fs.mkdirSync(plain);
+    git(plain, 'init', '--quiet');
+    git(plain, 'init', '--quiet', copy);
+    for (const name of ['a', 'b', 'c']) fs.writeFileSync(path.join(copy, name), 'x\n');
+    await post(l, '/api/project', { path: plain });
+    assert.deepEqual(await counted('plain'), { uncommitted: PREPARED.length + 1, unpushed: null });
+    assert.equal(server.errors(), '');
+  } finally { await stop(server); }
+});
+
+test('whether a folder has repositories inside, and whether the method is there or above it, is looked at again at each reading, and why a project got less never contradicts its choices', async () => {
   const l = await lab({ projects: [] }), base = path.join(l.home, 'work'), many = path.join(base, 'many'), mono = path.join(base, 'mono');
   const git = (folder) => assert.equal(gitIn(base, 'init', '--quiet', folder).status, 0);
   fs.mkdirSync(base, { recursive: true });
@@ -15401,16 +15613,16 @@ test('whether a folder holds other projects, and whether the method is there or 
   for (const folder of [...parts, path.join(mono, '.claude')]) fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(mono, manifest), manifestWith({ reviewer: 'codex' }));
   fs.writeFileSync(path.join(parts[0], 'CLAUDE.md'), 'mine\n');
-  const server = await start(l), says = async (id) => { const { lacks, work } = projectOf(await get(l), id); return [lacks?.split(',')[0] ?? null, work?.state ?? null, work?.from]; };
-  const holds = ['This folder holds other projects', null, undefined], free = [null, 'none', undefined];
+  const server = await start(l), says = async (id) => { const { lacks, parts, work } = projectOf(await get(l), id); return [parts ?? lacks?.split(',')[0] ?? null, work?.state ?? null, work?.from]; };
+  const holds = (name) => [[name], null, undefined], free = [null, 'none', undefined];
   try {
     const { id } = await post(l, '/api/project', { path: many });
-    assert.deepEqual(await says(id), holds);
+    assert.deepEqual(await says(id), holds('one'));
     // A repository of its own: one project, with another inside.
     git(many);
     assert.deepEqual(await says(id), free);
     fs.rmSync(path.join(many, '.git'), { recursive: true });
-    assert.deepEqual(await says(id), holds);
+    assert.deepEqual(await says(id), holds('one'));
     // Choices put there by hand hold all the same: that it holds others is then no reason for having none.
     fs.mkdirSync(path.join(many, '.claude'));
     fs.writeFileSync(path.join(many, manifest), manifestWith());
@@ -15433,7 +15645,7 @@ test('whether a folder holds other projects, and whether the method is there or 
     assert.deepEqual(await says('ruled'), ruled);
     // The reason is the one of now: another project comes inside it, and leaves; then its rules go too.
     git(path.join(parts[0], 'other'));
-    assert.deepEqual(await says('ruled'), holds);
+    assert.deepEqual(await says('ruled'), holds('other'));
     fs.rmSync(path.join(parts[0], 'other'), { recursive: true });
     assert.deepEqual(await says('ruled'), ruled);
     fs.rmSync(path.join(parts[0], 'CLAUDE.md'));

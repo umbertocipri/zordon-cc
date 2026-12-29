@@ -341,8 +341,14 @@ page, the others for Claude in English. All of them are the project's: change th
 the project and add it again.
 
 A project that already has rules of its own (`CLAUDE.md`, `.claude/rules/`, instructions for other agents, another system of
-plans) gets only the files for bugs and proposals, and so do your home folder and a folder that holds other projects. The page says why, under the project
+plans) gets only the files for bugs and proposals, and so does your home folder. The page says why, under the project
 in the guide and in its settings.
+
+A folder with several repositories inside can be one project, as an app with its site and its server, or a folder of projects:
+Zordon asks you which, in the same place. If they are one project, it prepares the folder you added, which becomes a repository
+too, and writes nothing in those inside: plans, reviews, bugs and proposals are in common, and what is to save and to push in
+each is counted with the rest. The conversations it shows are those you open in the folder you added. If they are projects of
+their own, follow each of them. To change a no, press "Change your answer" in the settings of that project.
 
 ## Your data
 
