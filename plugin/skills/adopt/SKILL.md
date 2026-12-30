@@ -37,7 +37,11 @@ Before asking anything, read:
 - `CLAUDE.md`, `.claude/CLAUDE.md`, `CLAUDE.local.md` and `.claude/rules/`: how the project writes plans, closes work,
   reviews and commits today, who reviews, in which language commits are written, and who commits.
 - `.claude/rules/zordon.md`: Zordon makes it, with the manifest and the rule for plans, in a project that had no rules of
-  its own when it was added. It already says what section 5 proposes, so no block goes in `CLAUDE.md`.
+  its own when it was added. It already says what section 5 proposes, so no block goes in `CLAUDE.md`. While that `CLAUDE.md`
+  has lines that begin with "To write:" or "Da scrivere:", it is still to complete: do it here, from what the folder says of the
+  project and from what the person answers.
+- in a project made of several repositories, the instructions of each one inside, such as `app/CLAUDE.md`: they hold for its code,
+  and where they say otherwise than the method they are a conflict like the others. They are read and never changed.
 - `.claude/skills/`: the project's own skills for closing and for reviews.
 - the folders where the plans live, and the first lines of a few of them.
 - `method-check --places`: the files where Zordon reads the bugs and the proposals now; and, where the project keeps them in

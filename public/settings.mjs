@@ -5,7 +5,7 @@
 import { shared, ui } from './shared.mjs';
 import { el, icon, fitHeight, expanded } from './dom.mjs';
 import { LANGUAGE_NAMES, t, words, ago, capitalize } from './words.mjs';
-import { state, onMac, projectOf, readRoute } from './data.mjs';
+import { state, onMac, opensVSCode, projectOf, readRoute } from './data.mjs';
 import { ServerOff, post, notify, safely, copyText } from './requests.mjs';
 import { composing, enterSaves } from './drafts.mjs';
 import { draw } from './draw.mjs';
@@ -14,7 +14,7 @@ import { saveField } from './saves.mjs';
 import { canNotify, setNotifications, tryNotification } from './notifications.mjs';
 import { turnOff } from './power.mjs';
 import { drawOff } from './screens.mjs';
-import { choose, choosing } from './panel.mjs';
+import { choose, choosing, startWork } from './panel.mjs';
 import { light } from './bars.mjs';
 import { fact, link, heading, shortList, erase, toggle } from './fields.mjs';
 import { bringPanel } from './entry.mjs';
@@ -188,7 +188,25 @@ export function unreadFolders() {
 export const talks = (count) => (count ? t('project.conversations', { count }) : t('set.noConversations'));
 
 // Why a project got less than Zordon gives (see prepare in server.mjs): it stays with the project, where one looks for it.
-export const lacks = (p) => [p?.parts && partsQuestion(p), p?.lacks && el('p', { class: 'told', role: 'status' }, light('waiting'), el('span', {}, p.lacks))];
+export const lacks = (p) => [p?.parts && partsQuestion(p), p?.complete && toComplete(p), p?.lacks && el('p', { class: 'told', role: 'status' }, light('waiting'), el('span', {}, p.lacks))];
+
+// The CLAUDE.md Zordon made is there until it has no part left to write (see completePrompt in server.mjs): then this goes by itself.
+// For a second the button does nothing more, or pressed twice it would open two conversations. Without VS Code the
+// prompt is copied from the page's own data: Safari refuses a copy that waited for the server.
+let opening = null; // the project whose conversation is being opened
+function toComplete({ id, complete }) {
+  const open = async () => {
+    if (opening) return;
+    opening = id;
+    draw();
+    await Promise.all([startWork({ project: id, mode: 'complete' }, t('notice.completeStarted'))(), new Promise((r) => setTimeout(r, 1000))]);
+    opening = null;
+    draw();
+  };
+  return el('div', { class: 'told complete', role: 'group', 'aria-labelledby': 'complete-' + id }, light('waiting'), el('div', {}, el('b', { id: 'complete-' + id }, t('complete.title')), el('small', {}, t('complete.why')),
+    el('p', { class: 'commands' }, opensVSCode() ? el('button', { class: 'choose', id: 'complete-go-' + id, disabled: opening === id, onclick: open }, t('complete.go'))
+      : el('button', { class: 'choose', id: 'complete-go-' + id, onclick: copyText(complete, t('notice.promptCopied')) }, t('action.copyPrompt')))));
+}
 
 // Of a folder with repositories inside only the person knows whether they are one project (see repositoriesIn in server.mjs). The
 // answer takes the question away; a no can be changed in the settings of the project (see saidApart).

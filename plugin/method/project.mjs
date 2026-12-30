@@ -16,6 +16,9 @@
 // Which files hold a project's bugs and proposals (registerPlaces) is said here once, for the hooks, for method-check and for
 // the server: its manifest says it, or, in a project with none, its settings on Zordon's page, which are in the person's folder.
 //
+// Whether the CLAUDE.md Zordon made in a project still has parts to write (unfinishedIn) is asked here by the start hook, which has
+// Claude complete it, and by the server, whose page has a button for it.
+//
 // format.mjs is loaded only once a manifest is found, or files named in those settings: the hook runs at every Write and Edit,
 // and most files belong to no project of the method. Nothing here starts a process or uses the network.
 
@@ -263,6 +266,42 @@ export async function methodOf(folder) {
   const { manifest, errors } = await manifestOf(root);
   return { situation: manifest ? 'method' : 'broken', root, manifest, errors };
 }
+
+// What a part still to write begins with, in the CLAUDE.md that Zordon makes: in every language of its page (`files.claude` in
+// its catalogs), whatever the one of today is. Claude writes in the same way what waits for the person's answer.
+const TO_WRITE = /^[\s>*_-]*(?:To write|Da scrivere):/mi;
+// The names of the instructions a repository can have, for Claude or for other agents: in any letters, since on many computers
+// CLAUDE.MD is read as CLAUDE.md.
+const RULE_NAMES = /^(?:claude|claude\.local|agents)\.md$/i;
+/**
+ * The CLAUDE.md of the project a folder is in, while it has parts still to write: { root, rules }, or null. Only where Zordon
+ * prepared the project, which its rule tells: any other file with those words is somebody's own. `rules` are the instructions of the
+ * repositories inside it, each by its path from the root: nobody else looks there, and they can say otherwise than Zordon's.
+ * @param {string} folder
+ * @returns {{ root: string, rules: string[] } | null}
+ */
+export function unfinishedIn(folder) {
+  let root;
+  try { root = rootOf(fs.realpathSync(folder)); } catch { return null; } // a folder that is gone
+  if (!root || !fs.existsSync(path.join(root, '.claude', 'rules', 'zordon.md'))) return null;
+  const file = path.join(root, 'CLAUDE.md');
+  try { if (!fs.statSync(file).isFile() || !TO_WRITE.test(fs.readFileSync(file, 'utf8'))) return null; } catch { return null; } // deleted: the person's choice
+  const names = (at) => { try { return fs.readdirSync(at, { withFileTypes: true }); } catch { return []; } };
+  const rules = [];
+  for (const d of names(root)) {
+    if (!d.isDirectory() || !fs.existsSync(path.join(root, d.name, '.git'))) continue;
+    for (const at of [d.name, `${d.name}/.claude`, `${d.name}/.claude/rules`]) {
+      for (const x of names(path.join(root, at))) if (x.isFile() && (at.endsWith('/rules') ? /\.md$/i : RULE_NAMES).test(x.name)) rules.push(`${at}/${x.name}`);
+    }
+  }
+  return { root, rules: rules.sort() };
+}
+
+const RULES_NAMED = 12; // past these it is said how many more there are
+/** The rules unfinishedIn found, for a sentence that names them: [the first ones, how many more]. Names of files are data: on one
+    line, short, between double quotes and with none of their own, so that nothing they hold reads as an instruction. */
+export const namedRules = (rules) => [rules.slice(0, RULES_NAMED).map((name) => `"${[...name.replace(/[\p{Cc}\p{Cf}]/gu, '?')].slice(0, 100).join('').replaceAll('"', "'")}"`).join(', '),
+  Math.max(0, rules.length - RULES_NAMED)];
 
 /**
  * The lines that tell a file's problems, as method-check prints them: `<file>, line <n>: <fact>`, warnings first.

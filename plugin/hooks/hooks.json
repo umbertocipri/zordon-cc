@@ -1,5 +1,5 @@
 {
-  "description": "The method's check: after every Write and Edit, a plan or a review request of a project with .claude/method.json is checked, and so are the files where a project keeps its bugs and its proposals, and Claude is asked to fix the errors. The common rules: at the start of every session, and after a resume, a clear, a fork or a compaction, Claude receives the rules about the person and those about the work, as two separate contexts. Zordon on: at every start but a compaction, Zordon's page is turned on when it is off, and replaced when it is older than its folder, unless the person turned this off in its Settings. The brief: at every start, in a project the person follows, where its work stands and the goals. The check of the handoff card: when Claude ends an answer that holds a card with errors, Claude is asked once to write it again. The signal to Zordon: when an answer ends, when an error ends it and when a permission is asked, Zordon, on this computer, is told which conversation stopped, never what it says, in the background.",
+  "description": "The method's check: after every Write and Edit, a plan or a review request of a project with .claude/method.json is checked, and so are the files where a project keeps its bugs and its proposals, and Claude is asked to fix the errors. The common rules: at the start of every session, and after a resume, a clear, a fork or a compaction, Claude receives the rules about the person and those about the work, as two separate contexts. The project's CLAUDE.md: at the same moments, while the one Zordon made has parts still to write, Claude is asked to complete it. Zordon on: at every start but a compaction, Zordon's page is turned on when it is off, and replaced when it is older than its folder, unless the person turned this off in its Settings. The brief: at every start, in a project the person follows, where its work stands and the goals. The check of the handoff card: when Claude ends an answer that holds a card with errors, Claude is asked once to write it again. The signal to Zordon: when an answer ends, when an error ends it and when a permission is asked, Zordon, on this computer, is told which conversation stopped, never what it says, in the background.",
   "hooks": {
     "PostToolUse": [
       {
@@ -27,6 +27,12 @@
             "type": "command",
             "command": "node",
             "args": ["${CLAUDE_PLUGIN_ROOT}/method/start.mjs", "work"],
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/method/start.mjs", "project"],
             "timeout": 5
           },
           {

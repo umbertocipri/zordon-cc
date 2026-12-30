@@ -4,6 +4,25 @@ What changes in Zordon, newest first. One number covers the whole app, the serve
 plugin, and it lives in `plugin/.claude-plugin/plugin.json`. The middle number rises for something new you can use,
 the last one for a fix or a change nobody sees.
 
+## [0.49.0] - 2026-12-30
+
+### Added
+
+- **"Complete with Claude"**, under each project you add and in its settings, for as long as its `CLAUDE.md` has parts to write:
+  it opens a conversation that reads the project, writes the file and asks you only what it does not find. Without VS Code the
+  button copies the prompt. It works without the plugin too.
+
+## [0.48.1] - 2026-12-30
+
+### Fixed
+
+- The `CLAUDE.md` that Zordon makes in a new project no longer stays with parts to write. Until it is complete, every
+  conversation there tells Claude so: after what you ask, it writes what the folder already says and asks you the rest, one
+  question at a time. A question you leave open stays written in the file, and the next conversation takes it up. Projects already
+  prepared get it too.
+- In a project made of several repositories, the instructions a repository inside already has are read. Where they say otherwise
+  than Zordon's, Claude shows you the two and asks which holds, and never changes them. `/zordon-cc:adopt` does the same.
+
 ## [0.48.0] - 2026-12-29
 
 ### Added

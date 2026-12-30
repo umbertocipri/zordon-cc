@@ -18,7 +18,7 @@ import { NAME, dataPrint, isOnData, isSilentOnData, logFile, portInUse, runningF
 import { translator } from './plugin/method/i18n.mjs';
 import { callDigest } from './plugin/method/call.mjs';
 import { chosenTalk, languageName, projectOptions, talkOptions } from './plugin/method/talk.mjs';
-import { isFree, methodOf, nearestFolder, registerPlaces, wayDown, REGISTER_FILES, REGISTER_KEYS, REGISTER_MAX } from './plugin/method/project.mjs';
+import { isFree, methodOf, namedRules, nearestFolder, registerPlaces, unfinishedIn, wayDown, REGISTER_FILES, REGISTER_KEYS, REGISTER_MAX } from './plugin/method/project.mjs';
 import { bugRow, headingOf, highestInPast, highestNumber, markdownLines, ownPrompt, proposalsIn, sectionEnd, shownTitle, tableUnder, ENTRY_HEADING, ENTRY_NUMBER, ENTRY_TITLE_MAX, PAST, PROPOSAL_SECTIONS } from './plugin/method/registers.mjs';
 import { withBatch, withChoice, withFields } from './plugin/method/edit.mjs';
 import { FONTS, PAGE } from './public/files.mjs';
@@ -4999,6 +4999,17 @@ function bringPrompt(lang, places, manifest) {
     `(${MARK_NAMES[0]}, chain bring-lists-${localDate(new Date()).replaceAll('-', '')})`].join('\n\n');
 }
 
+// The conversation that completes the CLAUDE.md Zordon made in a project, and its prompt; null where there is nothing to complete. The plugin
+// has every other conversation do it too (see unfinishedIn in project.mjs): this one starts for it alone, and works without the
+// plugin. Not for a project inside the one the file is of, which has none of its own. A chain of its own, by the day it starts.
+function completePrompt(lang, { real, root }) {
+  const unfinished = real && root === real ? unfinishedIn(real) : null;
+  if (!unfinished) return null;
+  const [named, more] = namedRules(unfinished.rules);
+  return [lang.t('complete.prompt'), named && lang.t('complete.rules', { rules: more ? `${named}, ${lang.t('parts.more', { count: more })}` : named }), lang.t('complete.asks'),
+    `(${MARK_NAMES[0]}, chain complete-claude-md-${localDate(new Date()).replaceAll('-', '')})`].filter(Boolean).join('\n\n');
+}
+
 // ---------- the tasks of a project ----------
 
 // The area a task falls in by itself: the one whose words appear most often in its names; none when no word appears.
@@ -6926,7 +6937,7 @@ async function buildAll(lang) {
     for (const register of Object.values(built.registers)) {
       for (const x of register.notes.length ? register.files ?? [register] : []) if (['ok', 'missing'].includes(x.state)) x.write = await writable(p, x.file);
     }
-    projects.push({ ...built, tasks: shownTasks(built.tasks), lacks: lacksOf(p, standing, lang), parts: partsToAsk(p, standing), apart: partsApart(p, standing), work: workShown(standing), written: writtenShown(await writtenIn(p, standing)) });
+    projects.push({ ...built, tasks: shownTasks(built.tasks), lacks: lacksOf(p, standing, lang), parts: partsToAsk(p, standing), apart: partsApart(p, standing), complete: completePrompt(lang, standing), work: workShown(standing), written: writtenShown(await writtenIn(p, standing)) });
   }
   keepRegisters(found.registers);
   await savePlans(used);
@@ -9064,17 +9075,20 @@ async function resume(b, lang) {
   const data = { config, state };
   const project = projectOf(data, b.project);
   const mode = b.mode ?? 'new';
-  readChoice(mode, ['new', 'open', 'start', 'step', 'entry', 'register', 'bring'], 'field.mode');
+  readChoice(mode, ['new', 'open', 'start', 'step', 'entry', 'register', 'bring', 'complete'], 'field.mode');
   // The kind and the number of an entry go only with mode entry, the kind alone with mode register (Register all), and
-  // neither takes a conversation, an offer nor a task; register takes no digest either. Mode bring takes the project alone.
-  const registering = mode === 'entry' || mode === 'register';
+  // neither takes a conversation, an offer nor a task; register takes no digest either. Modes bring and complete take the project alone.
+  const registering = mode === 'entry' || mode === 'register', alone = mode === 'bring' || mode === 'complete';
   if (registering !== given(b, 'kind') || (mode === 'entry') !== given(b, 'number')
-    || ((registering || mode === 'bring') && ['sessionId', 'offerId', 'key'].some((k) => given(b, k))) || (['register', 'bring'].includes(mode) && given(b, 'digest'))) {
+    || ((registering || alone) && ['sessionId', 'offerId', 'key'].some((k) => given(b, k))) || ((mode === 'register' || alone) && given(b, 'digest'))) {
     refuse('refusal.offerFields');
   }
   let prompt; // none with mode open
   if (mode === 'bring') {
     prompt = bringPrompt(lang, await registerFilesOf(project), (await methodOf(project.path)).situation !== 'none');
+  } else if (mode === 'complete') {
+    prompt = completePrompt(lang, await methodStanding(project));
+    if (!prompt) refuse('refusal.completeDone', {}, 409); // completed since the page was drawn
   } else if (mode === 'register') {
     // The notes of a column that Register all takes now, read again with the register, never sent by the browser: only
     // where the register reads, since the labels its conversation writes could not be read otherwise (see tieEntries).

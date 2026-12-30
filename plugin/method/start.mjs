@@ -1,7 +1,8 @@
 // plugin/method/start.mjs: the start hook. Claude Code runs it when a session starts, resumes, is cleared, forked or
-// compacted (hooks/hooks.json, SessionStart with no matcher), twice: `start.mjs person` gives the common rules about
-// the person, `start.mjs work` those about the work. Two processes give two separate contexts, and Claude Code passes
-// each one whole only up to 10,000 characters: start.test.mjs keeps each block well under that.
+// compacted (hooks/hooks.json, SessionStart with no matcher), three times: `start.mjs person` gives the common rules about
+// the person, `start.mjs work` those about the work, and `start.mjs project` what is still to complete in the project's
+// CLAUDE.md, or nothing. Each process gives a context of its own, and Claude Code passes each one whole only up to 10,000
+// characters: start.test.mjs keeps each block well under that.
 //
 // The input is the session as JSON on stdin; only its `cwd` is used, to find the project (rules.mjs). The person's name and
 // how they chose that Claude talks come from their settings (talk.mjs). The answer is one JSON on stdout. It always exits 0,
@@ -40,9 +41,13 @@ async function answer() {
   const block = process.argv[2];
   const input = await readInput().catch(() => null); // an input that breaks off is as one that could not be read
   // Loaded here and not imported at the top, so that even a broken rules.mjs ends in a line of context.
-  const { BLOCKS, compose, situationOf } = await import('./rules.mjs');
+  const { BLOCKS, compose, composeUnfinished, situationOf, unfinishedOf } = await import('./rules.mjs');
+  if (block === 'project') {
+    const text = composeUnfinished(unfinishedOf(input));
+    return text ? context(text) : {};
+  }
   if (!BLOCKS.includes(block)) {
-    return context(`The start hook of Zordon was given "${plain(block ?? '')}" instead of person or work, so one block of its common rules is missing.`);
+    return context(`The start hook of Zordon was given "${plain(block ?? '')}" instead of person, work or project, so one block of its common rules is missing.`);
   }
   return context(compose(block, block === 'work' ? await situationOf(input) : await savedTalk()));
 }

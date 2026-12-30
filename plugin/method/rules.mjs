@@ -14,17 +14,18 @@
 // the four situations of the project (method, none, broken, unread), or `reviews`, `apps` and `unknown`, which hold only
 // with a manifest that has reviews by somebody, an `"app": true` area, or a choice that cannot be read, or `registers`, where the
 // project keeps its bugs or its proposals in other files than the usual ones. The parts of the method live only inside such
-// parts, so a project without the method gets none of them.
+// parts, so a project without the method gets none of them. `rules` is of project.md alone, a third text, for a project whose
+// CLAUDE.md is still to complete (see composeUnfinished).
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { hasUnknownChoices, projectChoices } from './format.mjs';
-import { methodOf, registersFrom } from './project.mjs';
+import { methodOf, namedRules, registersFrom, unfinishedIn } from './project.mjs';
 
 const RULES = new URL('../rules/', import.meta.url);
 export const BLOCKS = ['person', 'work'];
 export const SITUATIONS = ['method', 'none', 'broken', 'unread'];
-const PARTS = [...SITUATIONS, 'reviews', 'apps', 'unknown', 'registers'];
+const PARTS = [...SITUATIONS, 'reviews', 'apps', 'unknown', 'registers', 'rules'];
 // The options of each block, by their key in options.json.
 const OPTIONS_OF = { person: 'person', work: 'project' };
 const CHOSEN = { person: 'as chosen', work: 'chosen for this project' };
@@ -109,18 +110,44 @@ export function compose(block, { situation = 'none', manifest = null, registers 
 }
 
 /**
+ * The text that has Claude complete the project's CLAUDE.md, for as long as it has parts to write; '' when there is nothing to
+ * complete. A block of its own, since the one about the work is almost as long as it can be.
+ * @param {{ root: string, rules: string[] } | null} unfinished  as unfinishedIn in project.mjs gives it
+ */
+export function composeUnfinished(unfinished) {
+  if (!unfinished) return '';
+  const { root, rules } = unfinished, [named, more] = namedRules(rules), [folder] = namedRules([path.basename(root)]);
+  return select(read('project.md'), new Set(rules.length ? ['rules'] : []))
+    .replace('{folder}', () => folder)
+    .replace('{rules}', () => named + (more ? ` and ${more} more` : ''))
+    .trim();
+}
+
+// The folder a session is in, from the hook's input: `cwd`, else CLAUDE_PROJECT_DIR; undefined when neither says it, null when the
+// input cannot be read.
+function folderOf(input, projectDir) {
+  let data;
+  try {
+    data = input === null ? null : JSON.parse(input);
+  } catch { /* not JSON: as unread */ }
+  if (data === null || typeof data !== 'object' || Array.isArray(data)) return null;
+  return (typeof data.cwd === 'string' && data.cwd !== '' ? data.cwd : projectDir) || undefined;
+}
+/** The CLAUDE.md to complete in the project of a session, as unfinishedIn gives it, from the hook's input. */
+export function unfinishedOf(input, projectDir = process.env.CLAUDE_PROJECT_DIR) {
+  const folder = folderOf(input, projectDir);
+  return folder ? unfinishedIn(path.resolve(folder)) : null;
+}
+
+/**
  * Where the session stands with the method, from the hook's input: `cwd`, else CLAUDE_PROJECT_DIR, and the nearest
  * manifest above it, read through project.mjs (a manifest that is a link leading out of the project is not opened).
  * @param {string | null} input  the hook's input, null when it could not be read
  * @returns {Promise<{ situation, manifest?: object, registers?: boolean }>}
  */
 export async function situationOf(input, projectDir = process.env.CLAUDE_PROJECT_DIR) {
-  let data;
-  try {
-    data = input === null ? null : JSON.parse(input);
-  } catch { /* not JSON: as unread */ }
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) return { situation: 'unread' };
-  const folder = typeof data.cwd === 'string' && data.cwd !== '' ? data.cwd : projectDir;
+  const folder = folderOf(input, projectDir);
+  if (folder === null) return { situation: 'unread' };
   if (!folder) return { situation: 'none' };
   const found = await methodOf(path.resolve(folder));
   let registers = false;

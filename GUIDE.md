@@ -324,7 +324,7 @@ missing, never changes a file that is there, and commits nothing.
 
 | File | What it is for |
 | --- | --- |
-| `CLAUDE.md` | what the project is, who it is for and what must not break: Claude Code reads it at every start, and completes it with you in the first conversation |
+| `CLAUDE.md` | what the project is, who it is for and what must not break: Claude Code reads it at every start. Until it is complete Claude is told so in every conversation: after what you ask, it writes what the folder already says and asks you the rest. To do it at once, press "Complete with Claude": it is under the project when you add it, and in its settings until the file is complete |
 | `BUGS.md` | the bugs, which the page of the project shows; where a manifest names other files for them, those |
 | `PROPOSALS.md` | the ideas with no plan yet, which the page shows too; the same holds for them |
 | `CHANGELOG.md` | the versions, and what each one changes |

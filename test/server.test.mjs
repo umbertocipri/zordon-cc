@@ -17,6 +17,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FONTS, PAGE } from '../public/files.mjs';
 import { readManifest, READ_LIMIT } from '../plugin/method/format.mjs';
+import { unfinishedIn } from '../plugin/method/project.mjs';
 import { situationOf } from '../plugin/method/rules.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -15228,10 +15229,12 @@ test('a project the person starts to follow is prepared: its registers are read 
       assert.deepEqual(await post(l, '/api/project', { path: folder }), { ok: true, id: 'shop' });
       assert.deepEqual(filesIn(folder), PREPARED);
       assert.ok(text('BUGS.md').startsWith(bugs), language);
-      // What Claude reads first: the project's name, and the parts it writes with the person in the first conversation.
+      // What Claude reads first: the project's name, and the parts it writes with the person, which the start hook asks for until
+      // none is left (see unfinishedIn in plugin/method/project.mjs).
       const words = JSON.parse(fs.readFileSync(path.join(ROOT, 'locales', `${language}.json`), 'utf8'))['files.claude'];
       assert.equal(text('CLAUDE.md'), `${words.replace('{name}', 'shop')}\n`);
       assert.match(text('CLAUDE.md'), /^# shop\n\n> .+\n(?:\n## .+\n\n.+\n){3}$/, language);
+      assert.deepEqual(unfinishedIn(folder), { root: fs.realpathSync(folder), rules: [] }, language);
       assert.deepEqual(await registersOf(l, 'shop'), { bug: ['ok', []], proposal: ['ok', []] });
       // Each example is a promise to who follows it: taken out of the words and put where they say.
       const example = (name, start) => text(name).match(new RegExp('`(' + start + '[^`]*)`'))[1];
@@ -19279,6 +19282,37 @@ test('the search for the lists the person already has starts from one prompt, wh
       assert.deepEqual(l.dirty(), []);
     }, open.env);
   }
+});
+
+test('the CLAUDE.md Zordon made in a project is completed from one prompt, there for as long as a part is still to write: it names the rules of the repositories inside, and takes the project alone', async () => {
+  const day = TODAY().replaceAll('-', ''), last = `(zordon-cc, chain complete-claude-md-${day})`;
+  const l = await lab({ projects: [] }), { folder, parts } = appInTwo(l), open = onPlatform(l, 'linux'), work = path.dirname(folder);
+  const own = path.join(work, 'own'), blog = path.join(work, 'blog');
+  for (const x of [own, blog]) fs.mkdirSync(x);
+  fs.writeFileSync(path.join(own, 'CLAUDE.md'), 'To write: rules of its own, which Zordon does not touch.\n');
+  const real = spawnSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  fs.writeFileSync(path.join(open.env.PATH, 'git'), `#!/bin/sh\nexec '${real}' "$@"\n`, { mode: 0o755 }); // the stand-in computer has no git of its own
+  fs.writeFileSync(path.join(folder, 'site', 'AGENTS.md'), 'Write in English.\n'); fs.writeFileSync(path.join(folder, 'server', 'CLAUDE.md'), 'Ask first.\n');
+  await withServer(l, async () => {
+    const shown = async (id) => projectOf(await get(l), id).complete;
+    for (const x of [folder, own, blog]) await post(l, '/api/project', { path: x });
+    assert.deepEqual([await shown('shop'), await shown('own')], [null, null]); // not prepared yet, and with rules of its own
+    await post(l, '/api/project', { id: 'shop', one: true, parts });
+    const whole = [EN['complete.prompt'], sentence('complete.rules', { rules: '"server/CLAUDE.md", "site/AGENTS.md"' }), EN['complete.asks'], last].join('\n\n');
+    const plain = [EN['complete.prompt'], EN['complete.asks'], last].join('\n\n');
+    assert.deepEqual([await shown('shop'), await shown('blog')], [whole, plain]);
+    await post(l, '/api/project', { path: path.join(folder, 'server') });
+    assert.equal(await shown('server'), null); // one inside: the file is of the project around it, which says it
+    const { prompt, started } = await post(l, '/api/resume', { project: 'shop', mode: 'complete' });
+    assert.deepEqual([prompt, started], [whole, false]);
+    for (const more of [{ kind: 'bug' }, { number: 3 }, { key: 'task:c0000001' }, { sessionId: crypto.randomUUID() }, { offerId: 'x' }, { digest: '0'.repeat(32) }]) assert.deepEqual(await sent(l, '/api/resume', { project: 'shop', mode: 'complete', ...more }), [400, NOT_TOGETHER], Object.keys(more)[0]);
+    // One part left is enough; with none it is over, also for a page drawn before.
+    const file = path.join(blog, 'CLAUDE.md'), text = fs.readFileSync(file, 'utf8'), [first, ...others] = text.match(/^(?:To write|Da scrivere): .+$/gm);
+    const left = others.reduce((all, line) => all.replace(line, 'Said.'), text);
+    fs.writeFileSync(file, left); assert.equal(await shown('blog'), plain);
+    fs.writeFileSync(file, left.replace(first, 'A blog.')); assert.equal(await shown('blog'), null);
+    for (const project of ['blog', 'own']) assert.deepEqual(await sent(l, '/api/resume', { project, mode: 'complete' }), [409, EN['refusal.completeDone']], project);
+  }, open.env);
 });
 
 // ---------- the parts of a plan, the plans on other branches, the reviews being written and the areas of the manifest (batch M4) ----------

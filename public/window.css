@@ -594,8 +594,8 @@ body:has(#go:hover) .next:has(.need.on) .lacks i:not(.done) { background: color-
 .guide .form .by label { color: var(--soft); }
 .guide .form .by .icon { width: 10px; height: 10px; }
 .told { display: flex; align-items: baseline; gap: 9px; line-height: 1.5; }
-.parts small { display: block; margin-top: 3px; }
-.parts .commands { gap: 8px; margin-top: 11px; }
+.parts small, .complete small { display: block; margin-top: 3px; }
+.parts .commands, .complete .commands { gap: 8px; margin-top: 11px; }
 span.others { display: block; margin-top: 3px; }
 #guide-away:not(:empty) { display: flex; align-items: baseline; gap: 9px; line-height: 1.5; min-height: 0; overflow: auto; margin: 18px 28px 0; padding: 12px 14px; border-radius: 12px; background: rgb(247 181 0 / .16); } /* in a low window it scrolls too, once the question has given all its room */
 #guide-away > div { min-width: 0; overflow-wrap: anywhere; }
